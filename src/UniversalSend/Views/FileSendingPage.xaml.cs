@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,7 @@ namespace UniversalSend.Views
 
         private CancellationTokenSource _pageCts;
         private bool _isActive;
+        private readonly List<SendTask> _boundTasks = new List<SendTask>();
 
         public FileSendingPage()
         {
@@ -46,6 +48,8 @@ namespace UniversalSend.Views
                 try { _pageCts.Cancel(); } catch { }
             }
             SendManager.SendStateChanged -= SendManager_SendStateChanged;
+            if (ShareOperationSession.IsActive)
+                ShareOperationSession.Cancel();
             base.OnNavigatedFrom(e);
         }
 
@@ -53,7 +57,7 @@ namespace UniversalSend.Views
         {
             if (Device == null)
             {
-                PrepareLabel.Text = "缺少目标设备信息。";
+                PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_MissingTargetDevice");
                 return;
             }
             LocalDeviceGrid.Children.Add(new DeviceItemControl(ProgramData.LocalDevice));
@@ -70,7 +74,7 @@ namespace UniversalSend.Views
                     if (!accepted)
                     {
                         if (_isActive)
-                            PrepareLabel.Text = "接收方没有接受任何文件。";
+                            PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_NoFilesAccepted");
                         return;
                     }
                     break;
@@ -87,7 +91,7 @@ namespace UniversalSend.Views
                     {
                         if (pinAttempts >= 3)
                         {
-                            PrepareLabel.Text = "PIN 尝试次数过多，请稍后再试。";
+                            PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_TooManyPinAttempts");
                             return;
                         }
                         var entered = await PromptPinAsync(ex.ServerMessage);
@@ -95,7 +99,7 @@ namespace UniversalSend.Views
                             return;
                         if (entered == null)
                         {
-                            PrepareLabel.Text = "已取消发送。";
+                            PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_SendCanceled");
                             return;
                         }
                         pin = entered;
@@ -103,19 +107,21 @@ namespace UniversalSend.Views
                         continue;
                     }
                     if (ex.StatusCode == 403)
-                        PrepareLabel.Text = "接收方拒绝了传输请求。";
+                        PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_RequestRejected");
                     else if (ex.StatusCode == 409)
-                        PrepareLabel.Text = "接收方正忙，请稍后重试。";
+                        PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_RecipientBusy");
                     else if (ex.StatusCode == 429)
-                        PrepareLabel.Text = "PIN 尝试次数过多，请稍后再试。";
+                        PrepareLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_TooManyPinAttempts");
                     else
-                        PrepareLabel.Text = "无法开始传输：" + ex.Message;
+                        PrepareLabel.Text = string.Format(
+                            LocalizeManager.GetLocalizedString("FileSendingPage_StartFailed"), ex.Message);
                     return;
                 }
                 catch (Exception ex)
                 {
                     if (_isActive)
-                        PrepareLabel.Text = "无法连接接收方：" + ex.Message;
+                        PrepareLabel.Text = string.Format(
+                            LocalizeManager.GetLocalizedString("FileSendingPage_ConnectFailed"), ex.Message);
                     return;
                 }
             }
@@ -135,11 +141,15 @@ namespace UniversalSend.Views
 
         private async Task<string> PromptPinAsync(string serverMessage)
         {
-            var box = new PasswordBox { PlaceholderText = "6 位 PIN", MaxLength = 16 };
+            var box = new PasswordBox
+            {
+                PlaceholderText = LocalizeManager.GetLocalizedString("FileSendingPage_PinPlaceholder"),
+                MaxLength = 16,
+            };
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock
             {
-                Text = "PIN 只用于本次传输，不会保存。",
+                Text = LocalizeManager.GetLocalizedString("FileSendingPage_PinHint"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 8),
             });
@@ -147,11 +157,11 @@ namespace UniversalSend.Views
             var dialog = new ContentDialog
             {
                 Title = string.Equals(serverMessage, "PIN required", StringComparison.Ordinal)
-                    ? "接收方需要 PIN"
-                    : "PIN 不正确，请重试",
+                    ? LocalizeManager.GetLocalizedString("FileSendingPage_PinRequiredTitle")
+                    : LocalizeManager.GetLocalizedString("FileSendingPage_IncorrectPinTitle"),
                 Content = panel,
-                PrimaryButtonText = "继续发送",
-                CloseButtonText = "取消",
+                PrimaryButtonText = LocalizeManager.GetLocalizedString("FileSendingPage_ContinueSending"),
+                CloseButtonText = LocalizeManager.GetLocalizedString("Common_Cancel"),
                 DefaultButton = ContentDialogButton.Primary,
             };
             var result = await dialog.ShowAsync();
@@ -172,8 +182,13 @@ namespace UniversalSend.Views
         private void UpdateUI()
         {
             var tasks = SendTaskManager.SendTasks;
-            FileSendingListView.ItemsSource = null;
-            FileSendingListView.ItemsSource = tasks;
+            if (!SameTasks(tasks))
+            {
+                _boundTasks.Clear();
+                _boundTasks.AddRange(tasks);
+                FileSendingListView.ItemsSource = null;
+                FileSendingListView.ItemsSource = tasks;
+            }
             var total = tasks.Count;
             var done = tasks.Count(task => task.TaskState == SendTask.SendTaskStates.Done);
             var errors = tasks.Count(task => task.TaskState == SendTask.SendTaskStates.Error);
@@ -196,27 +211,55 @@ namespace UniversalSend.Views
             }
             else if (terminal < total)
             {
-                PageHeader.Text = "正在发送文件……";
-                ProgressBarLabel.Text = $"已完成 {done}/{total}";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileSendingPage_SendingFiles");
+                ProgressBarLabel.Text = string.Format(
+                    LocalizeManager.GetLocalizedString("FileSendingPage_CompletedCount"), done, total);
             }
             else if (done == total)
             {
-                PageHeader.Text = "发送完成";
-                ProgressBarLabel.Text = "已完成";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileSendingPage_SendComplete");
+                ProgressBarLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_AllDone");
             }
             else if (canceled > 0 && done == 0 && errors == 0)
             {
-                PageHeader.Text = "传输已取消";
-                ProgressBarLabel.Text = "已取消";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileSendingPage_TransferCanceled");
+                ProgressBarLabel.Text = LocalizeManager.GetLocalizedString("FileSendingPage_Canceled");
             }
             else
             {
-                PageHeader.Text = done > 0 ? "部分文件发送失败" : "发送失败";
+                PageHeader.Text = LocalizeManager.GetLocalizedString(done > 0
+                    ? "FileSendingPage_SomeFilesFailed"
+                    : "FileSendingPage_SendFailed");
                 var firstError = tasks.FirstOrDefault(task => !string.IsNullOrEmpty(task.ErrorMessage));
                 ProgressBarLabel.Text = firstError == null
-                    ? $"成功 {done}/{total}，失败或取消 {total - done}/{total}"
-                    : $"成功 {done}/{total}：" + firstError.ErrorMessage;
+                    ? string.Format(
+                        LocalizeManager.GetLocalizedString("FileSendingPage_SuccessFailureCount"),
+                        done, total, total - done, total)
+                    : string.Format(
+                        LocalizeManager.GetLocalizedString("FileSendingPage_SuccessWithError"),
+                        done, total, firstError.ErrorMessage);
             }
+            if (terminal == total && total > 0)
+            {
+                if (done == total)
+                    ShareOperationSession.Complete();
+                else if (errors > 0)
+                    ShareOperationSession.Fail(LocalizeManager.GetLocalizedString("Share_TransferIncomplete"));
+                else
+                    ShareOperationSession.Cancel();
+            }
+        }
+
+        private bool SameTasks(List<SendTask> tasks)
+        {
+            if (_boundTasks.Count != tasks.Count)
+                return false;
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                if (!ReferenceEquals(_boundTasks[i], tasks[i]))
+                    return false;
+            }
+            return true;
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)

@@ -33,16 +33,16 @@ namespace UniversalSend.Views
             Pending = e.Parameter as PendingUploadPreparation;
             if (Pending == null)
             {
-                SenderAliasTextBlock.Text = "传输请求已失效";
+                SenderAliasTextBlock.Text = LocalizeManager.GetLocalizedString("ConfirmReceiptPage_RequestExpired");
                 return;
             }
             SenderAliasTextBlock.Text = Pending.Sender == null || string.IsNullOrEmpty(Pending.Sender.Alias)
-                ? "未知设备"
+                ? LocalizeManager.GetLocalizedString("Common_UnknownDevice")
                 : Pending.Sender.Alias;
             var model = Pending.Sender == null ? "" : Pending.Sender.DeviceModel;
             SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
-                ? $"想要发送 {Pending.Files.Count} 个文件"
-                : $"{model} · 想要发送 {Pending.Files.Count} 个文件";
+                ? string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_WantsToSendFiles"), Pending.Files.Count)
+                : string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SenderWantsToSendFiles"), model, Pending.Files.Count);
             Files.Clear();
             foreach (var file in Pending.Files.Values)
             {
@@ -74,7 +74,7 @@ namespace UniversalSend.Views
             var accepted = Files.Where(file => file.IsSelected).Select(file => file.FileId).ToList();
             if (accepted.Count == 0)
             {
-                HintTextBlock.Text = "请至少选择一个文件，或点击“拒绝”。";
+                HintTextBlock.Text = LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SelectionHint");
                 return;
             }
             if (!LocalSendRuntime.AcceptIncomingUpload(Pending.SessionId, accepted))

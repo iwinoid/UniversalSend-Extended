@@ -40,13 +40,17 @@ namespace UniversalSend.Controls.ContentDialogControls
             var properties = await _storageItem.GetBasicPropertiesAsync();
             var location = Path.GetDirectoryName(_storageItem.Path);
             PropertiesStackPanel.Children.Add(new StorageItemPropertyItemControl(
-                "位置", string.IsNullOrEmpty(location) ? _storageItem.Path : location));
+                LocalizeManager.GetLocalizedString("StorageItemPropertiesControl_Location"),
+                string.IsNullOrEmpty(location) ? _storageItem.Path : location));
             PropertiesStackPanel.Children.Add(new StorageItemPropertyItemControl(
-                "大小", StringHelper.GetByteUnit((long)properties.Size)));
+                LocalizeManager.GetLocalizedString("StorageItemPropertiesControl_Size"),
+                StringHelper.GetByteUnit((long)properties.Size)));
             PropertiesStackPanel.Children.Add(new StorageItemPropertyItemControl(
-                "创建时间", properties.ItemDate.ToString()));
+                LocalizeManager.GetLocalizedString("StorageItemPropertiesControl_CreatedAt"),
+                properties.ItemDate.ToString()));
             PropertiesStackPanel.Children.Add(new StorageItemPropertyItemControl(
-                "修改时间", properties.DateModified.ToString()));
+                LocalizeManager.GetLocalizedString("StorageItemPropertiesControl_ModifiedAt"),
+                properties.DateModified.ToString()));
         }
     }
 }

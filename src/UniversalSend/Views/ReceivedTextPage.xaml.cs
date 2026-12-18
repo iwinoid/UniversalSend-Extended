@@ -23,12 +23,12 @@ namespace UniversalSend.Views
             {
                 SenderNameTextBlock.Text = history.Device != null && !string.IsNullOrEmpty(history.Device.Alias)
                     ? history.Device.Alias
-                    : "未知设备";
+                    : LocalizeManager.GetLocalizedString("Common_UnknownDevice");
                 ContentTextBox.Text = history.File == null ? "" : history.File.Text ?? "";
                 return;
             }
             var file = e.Parameter as UniversalSendFile;
-            SenderNameTextBlock.Text = "未知设备";
+            SenderNameTextBlock.Text = LocalizeManager.GetLocalizedString("Common_UnknownDevice");
             ContentTextBox.Text = file == null ? "" : file.Text ?? "";
         }
 

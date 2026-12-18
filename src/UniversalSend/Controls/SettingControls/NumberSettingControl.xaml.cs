@@ -52,7 +52,7 @@ namespace UniversalSend.Controls.SettingControls
             var settingValue = Settings.GetSettingContentAsString(SettingKey);
             if (string.IsNullOrEmpty(settingValue))
             {
-                MainTextBox.Text = "不可用";
+                MainTextBox.Text = LocalizeManager.GetLocalizedString("Common_Unavailable");
                 MainTextBox.IsEnabled = false;
                 return;
             }

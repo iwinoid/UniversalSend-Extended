@@ -16,7 +16,7 @@
             <RowDefinition Height="auto"/>
             <RowDefinition Height="auto"/>
         </Grid.RowDefinitions>
-        <TextBlock Style="{ThemeResource TitleTextBlockStyle}" Text="收藏夹"/>
+        <TextBlock Style="{ThemeResource TitleTextBlockStyle}" x:Uid="FavoritesControl_Title"/>
         <ListView Grid.Row="1" Name="FavoritesListView" IsItemClickEnabled="True" Margin="0,8,0,0" ItemClick="FavoritesListView_ItemClick">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="models:Favorite">
@@ -31,7 +31,7 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding DeviceName}"/>
                         <TextBlock Grid.Row="1" Text="{Binding IPAddr}"/>
-                        <Button Grid.Column="1" Grid.RowSpan="2" x:Name="EditButton" AutomationProperties.Name="编辑收藏" ToolTipService.ToolTip="编辑收藏" Click="EditButton_Click">
+                        <Button Grid.Column="1" Grid.RowSpan="2" x:Name="EditButton" x:Uid="FavoritesControl_EditFavoriteButton" Click="EditButton_Click">
                             <FontIcon Glyph="&#xE70F;"/>
                         </Button>
                     </Grid>
@@ -48,8 +48,8 @@
             <TextBlock Name="MessageTextBlock" Visibility="Collapsed"/>
         </StackPanel>
         <StackPanel Grid.Row="3" HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,8,0,0">
-            <Button Content="关闭" Name="CancelButton" Click="CancelButton_Click" Margin="0,0,4,0"/>
-            <Button Content="添加" Name="AddButton" Click="AddButton_Click"/>
+            <Button x:Uid="Common_CloseButton" Name="CancelButton" Click="CancelButton_Click" Margin="0,0,4,0"/>
+            <Button x:Uid="Common_AddButton" Name="AddButton" Click="AddButton_Click"/>
         </StackPanel>
     </Grid>
 </UserControl>

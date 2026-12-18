@@ -26,24 +26,24 @@
         </ScrollViewer>
         <StackPanel Grid.Row="0" Grid.RowSpan="2" Name="SendQueueStackPanel" Visibility="Collapsed">
             <Grid>
-                <TextBlock Text="选择" x:Uid="SendPage_SelectTextBlock" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                <Button HorizontalAlignment="Right" Name="CancelButton" Click="CancelButton_Click" AutomationProperties.Name="清空发送列表" ToolTipService.ToolTip="清空发送列表">
+                <TextBlock x:Uid="SendPage_SelectTextBlock" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <Button HorizontalAlignment="Right" Name="CancelButton" x:Uid="SendPage_ClearSendListButton" Click="CancelButton_Click">
                     <FontIcon Glyph="&#xE894;" />
                 </Button>
             </Grid>
-            <TextBlock Name="FileCountTextBlock" Text="文件"/>
-            <TextBlock Name="FileSizeTextBlock" Text="大小"/>
+            <TextBlock Name="FileCountTextBlock" x:Uid="SendPage_FileCountLabel"/>
+            <TextBlock Name="FileSizeTextBlock" x:Uid="SendPage_FileSizeLabel"/>
             <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" Padding="0,0,0,8">
                 <StackPanel Orientation="Horizontal" Name="SendQueueItemsStackpanel">
                     
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Orientation="Horizontal">
-                <Button Content="添加" x:Uid="SendPage_AddSendTaskButton">
+                <Button x:Uid="SendPage_AddSendTaskButton">
                     <Button.Flyout>
                         <Flyout>
                             <StackPanel>
-                                <TextBlock Text="添加文件" x:Uid="SendPage_AddSendTaskTextBlock" HorizontalAlignment="Stretch" TextAlignment="Center"/>
+                                <TextBlock x:Uid="SendPage_AddSendTaskTextBlock" HorizontalAlignment="Stretch" TextAlignment="Center"/>
                                 <VariableSizedWrapGrid Orientation="Horizontal" Name="AddFlyoutVariableSizedWrapGrid">
                                     
                                 </VariableSizedWrapGrid>
@@ -59,17 +59,17 @@
                     <Setter Property="Background" Value="Transparent"/>
                 </Style>
             </StackPanel.Resources>
-            <TextBlock Text="附近的设备" x:Uid="SendPage_NearbyDevices_TextBlock" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,0,12,0"/>
-            <Button Name="SearchDevicesButton" Click="SearchDevicesButton_Click" ToolTipService.ToolTip="扫描设备" AutomationProperties.Name="扫描设备">
+            <TextBlock x:Uid="SendPage_NearbyDevices_TextBlock" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,0,12,0"/>
+            <Button Name="SearchDevicesButton" x:Uid="SendPage_SearchDevicesButton" Click="SearchDevicesButton_Click">
                 <Grid>
                     <FontIcon Glyph="&#xE72C;" Name="SearchDevicesButtonIcon"/>
                     <ProgressRing Visibility="Collapsed" IsActive="True" Name="SearchDevicesButtonProgressRing"/>
                 </Grid>
             </Button>
-            <Button Name="ManualSendButton" Click="ManualSendButton_Click" ToolTipService.ToolTip="手动发送" AutomationProperties.Name="手动发送">
+            <Button Name="ManualSendButton" x:Uid="SendPage_ManualSendButton" Click="ManualSendButton_Click">
                 <FontIcon Glyph="&#xE93E;"/>
             </Button>
-            <Button Name="FavoriteButton" ToolTipService.ToolTip="收藏夹" AutomationProperties.Name="收藏夹" Click="FavoriteButton_Click">
+            <Button Name="FavoriteButton" x:Uid="SendPage_FavoritesButton" Click="FavoriteButton_Click">
                 <FontIcon Glyph="&#xEB51;"/>
             </Button>
         </StackPanel>
@@ -100,7 +100,7 @@
                             </StackPanel>
                             <TextBlock Text="{Binding DeviceModel}"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Grid.RowSpan="2" Background="Transparent" x:Name="KnownDeviceItemFavoriteButton" AutomationProperties.Name="收藏设备" ToolTipService.ToolTip="收藏设备" Click="KnownDeviceItemFavoriteButton_Click">
+                        <Button Grid.Column="2" Grid.RowSpan="2" Background="Transparent" x:Name="KnownDeviceItemFavoriteButton" x:Uid="SendPage_FavoriteDeviceButton" Click="KnownDeviceItemFavoriteButton_Click">
                             <FontIcon Glyph="&#xEB51;" />
                         </Button>
                     </Grid>

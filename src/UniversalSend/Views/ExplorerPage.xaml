@@ -56,12 +56,12 @@
             <Grid Grid.Row="1" Background="{Binding ElementName=MainCommandBar,Path=Background}">
                 <CommandBar DefaultLabelPosition="Right" HorizontalAlignment="Left" Name="MainCommandBar">
                     <CommandBar.PrimaryCommands>
-                        <AppBarButton Name="BackButton" Icon="Back" Label="后退" Click="BackButton_Click"/>
-                        <AppBarButton Name="RefreshButton" Icon="Refresh" Label="刷新" Click="RefreshButton_Click"/>
-                        <AppBarButton Name="HomeButton" Icon="Home" Label="回到根目录" Click="HomeButton_Click"/>
-                        <AppBarButton Name="CreateFolderButton" Icon="NewFolder" Label="新建文件夹" Click="CreateFolderButton_Click">
+                        <AppBarButton Name="BackButton" Icon="Back" x:Uid="ExplorerPage_BackButton" Click="BackButton_Click"/>
+                        <AppBarButton Name="RefreshButton" Icon="Refresh" x:Uid="ExplorerPage_RefreshButton" Click="RefreshButton_Click"/>
+                        <AppBarButton Name="HomeButton" Icon="Home" x:Uid="ExplorerPage_HomeButton" Click="HomeButton_Click"/>
+                        <AppBarButton Name="CreateFolderButton" Icon="NewFolder" x:Uid="ExplorerPage_CreateFolderButton" Click="CreateFolderButton_Click">
                         </AppBarButton>
-                        <AppBarButton Name="ViewModeButton" Label="网格视图" Click="ViewModeButton_Click">
+                        <AppBarButton Name="ViewModeButton" x:Uid="ExplorerPage_ViewModeButton" Click="ViewModeButton_Click">
                             <AppBarButton.Icon>
                                 <FontIcon Name="ViewModeButtonIcon" Glyph="&#xF0E2;" />
                             </AppBarButton.Icon>
@@ -75,27 +75,27 @@
         </Grid>
         
         <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Grid.Row="1">
-            <TextBlock Text="此文件夹为空。" Visibility="Collapsed" Name="EmptyFolderTip" HorizontalAlignment="Center" Margin="8"/>
+            <TextBlock x:Uid="ExplorerPage_EmptyFolderText" Visibility="Collapsed" Name="EmptyFolderTip" HorizontalAlignment="Center" Margin="8"/>
             <ListView Name="lvFiles" SelectionMode="Extended" SelectionChanged="OnSelectionChanged" IsMultiSelectCheckBoxEnabled="True" ItemClick="lvFiles_ItemClick" IsItemClickEnabled="True" ContextRequested="lvFiles_ContextRequested" RightTapped="lvFiles_RightTapped">
                 <ListView.ContextFlyout>
                     <MenuFlyout x:Name="ListViewFlyout" Opened="ListViewFlyout_Opened">
-                        <MenuFlyoutItem Text="打开" Name="ListViewFlyout_Open" Click="ListViewFlyout_Open_Click">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_OpenMenuItem" Name="ListViewFlyout_Open" Click="ListViewFlyout_Open_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8AD;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}"/>
-                        <MenuFlyoutItem Text="剪切" Name="ListViewFlyout_Cut" Click="ListViewFlyout_Cut_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_CutMenuItem" Name="ListViewFlyout_Cut" Click="ListViewFlyout_Cut_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8C6;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="复制" Name="ListViewFlyout_Copy" Click="ListViewFlyout_Copy_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_CopyMenuItem" Name="ListViewFlyout_Copy" Click="ListViewFlyout_Copy_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8C8;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="粘贴" Name="ListViewFlyout_Paste" Click="ListViewFlyout_Paste_Click">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_PasteMenuItem" Name="ListViewFlyout_Paste" Click="ListViewFlyout_Paste_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE77F;" />
                             </MenuFlyoutItem.Icon>
@@ -106,24 +106,24 @@
                                 <FontIcon Glyph="&#xED25;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="复制完整路径" Name="ListViewFlyout_CopyFilePath" Click="ListViewFlyout_CopyFilePath_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_CopyFilePathMenuItem" Name="ListViewFlyout_CopyFilePath" Click="ListViewFlyout_CopyFilePath_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE62F;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}"/>
-                        <MenuFlyoutItem Text="彻底删除" Name="ListViewFlyout_Delete" Click="ListViewFlyout_Delete_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_DeletePermanentlyMenuItem" Name="ListViewFlyout_Delete" Click="ListViewFlyout_Delete_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE74D;"/>
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="重命名" Name="ListViewFlyout_Rename" Click="ListViewFlyout_Rename_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_RenameMenuItem" Name="ListViewFlyout_Rename" Click="ListViewFlyout_Rename_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8AC;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}"/>
-                        <MenuFlyoutItem Text="属性" Name="ListViewFlyout_Properties" Click="ListViewFlyout_Properties_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
+                        <MenuFlyoutItem x:Uid="ExplorerPage_PropertiesMenuItem" Name="ListViewFlyout_Properties" Click="ListViewFlyout_Properties_Click" Visibility="{Binding ElementName=ListViewFlyout_Open,Path=Visibility}">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE946;" />
                             </MenuFlyoutItem.Icon>

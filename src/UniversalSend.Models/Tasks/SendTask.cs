@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,8 +15,13 @@ using Windows.Storage.Streams;
 
 namespace UniversalSend.Models.Tasks
 {
-    public class SendTask
+    public class SendTask : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler PropertyChanged;
+        private SendTaskStates _taskState = SendTaskStates.Waiting;
+        private double _transferProgress;
+        private string _errorMessage;
+
         public UniversalSendFile File { get; set; }
 
         public StorageFile StorageFile { get; set; }
@@ -34,11 +40,43 @@ namespace UniversalSend.Models.Tasks
             Done,
         }
 
-        public SendTaskStates TaskState { get; set; } = SendTaskStates.Waiting;
+        public SendTaskStates TaskState
+        {
+            get { return _taskState; }
+            set
+            {
+                if (_taskState == value)
+                    return;
+                _taskState = value;
+                Raise();
+                Raise(nameof(ProgressText));
+            }
+        }
 
-        public double TransferProgress { get; set; }
+        public double TransferProgress
+        {
+            get { return _transferProgress; }
+            set
+            {
+                if (_transferProgress.Equals(value))
+                    return;
+                _transferProgress = value;
+                Raise();
+                Raise(nameof(ProgressText));
+            }
+        }
 
-        public string ErrorMessage { get; set; }
+        public string ErrorMessage
+        {
+            get { return _errorMessage; }
+            set
+            {
+                if (string.Equals(_errorMessage, value))
+                    return;
+                _errorMessage = value;
+                Raise();
+            }
+        }
 
         public string ProgressText
         {
@@ -50,6 +88,11 @@ namespace UniversalSend.Models.Tasks
                     return "";
                 return Math.Max(0, Math.Min(100, (int)Math.Round(TransferProgress))) + "%";
             }
+        }
+
+        private void Raise([CallerMemberName] string propertyName = null)
+        {
+            TaskChangeNotifier.Raise(PropertyChanged, this, propertyName);
         }
     }
 
@@ -292,11 +335,12 @@ namespace UniversalSend.Models.Tasks
             public void Report(long bytesSent)
             {
                 var size = _task.File.Size;
-                _task.TransferProgress = size <= 0 ? 100 : Math.Min(100.0, bytesSent * 100.0 / size);
-                var percent = (int)Math.Round(_task.TransferProgress);
+                var progress = size <= 0 ? 100 : Math.Min(100.0, bytesSent * 100.0 / size);
+                var percent = (int)Math.Round(progress);
                 if (percent != _lastPercent)
                 {
                     _lastPercent = percent;
+                    _task.TransferProgress = progress;
                     SendManager.SendStateChangedEvent();
                 }
             }

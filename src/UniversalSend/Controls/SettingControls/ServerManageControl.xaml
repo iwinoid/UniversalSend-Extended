@@ -15,12 +15,10 @@
             <ColumnDefinition/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
-        <Button Name="RestartButton" Click="RestartButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                AutomationProperties.Name="重启服务" ToolTipService.ToolTip="重启服务">
+        <Button Name="RestartButton" x:Uid="ServerManageControl_RestartButton" Click="RestartButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
             <FontIcon Glyph="&#xE72C;" Name="RestartButtonIcon"/>
         </Button>
-        <Button Grid.Column="1" Name="StopButton" Click="StopButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                AutomationProperties.Name="停止服务" ToolTipService.ToolTip="停止服务">
+        <Button Grid.Column="1" Name="StopButton" x:Uid="ServerManageControl_StopButton" Click="StopButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
             <FontIcon Glyph="&#xE71A;" />
         </Button>
     </Grid>

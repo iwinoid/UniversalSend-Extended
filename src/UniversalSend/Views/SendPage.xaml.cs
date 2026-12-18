@@ -21,11 +21,12 @@ namespace UniversalSend.Views
 {
     public sealed partial class SendPage : Page
     {
-        private const int AnnounceSettleDelayMs = 350;
+        private const int AnnounceSettleDelayMs = 1000;
 
         private bool _inited;
         private bool _sendPreparedSubscribed;
         private bool _isSearching;
+        private bool _navigatingToSend;
 
         public SendPage()
         {
@@ -53,6 +54,9 @@ namespace UniversalSend.Views
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            if (!_navigatingToSend && ShareOperationSession.IsActive)
+                ShareOperationSession.Cancel();
+            _navigatingToSend = false;
             DeviceManager.KnownDevicesChanged -= DeviceManager_KnownDevicesChanged;
             SendManager.SendCreated -= SendManager_SendCreated;
             if (_sendPreparedSubscribed)
@@ -70,6 +74,7 @@ namespace UniversalSend.Views
 
         private async void SendManager_SendPrepared(object sender, EventArgs e)
         {
+            _navigatingToSend = true;
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
                 Frame.Navigate(typeof(FileSendingPage), sender);
@@ -103,21 +108,21 @@ namespace UniversalSend.Views
 
         private void InitButton()
         {
-            var textButton = new SendItemButtonControl("\uEA37", "文本");
+            var textButton = new SendItemButtonControl("\uEA37", LocalizeManager.GetLocalizedString("SendPage_PickerText"));
             textButton.RootButton.Click += TextButton_Click;
-            var fileButton = new SendItemButtonControl("\uE7C3", "文件");
+            var fileButton = new SendItemButtonControl("\uE7C3", LocalizeManager.GetLocalizedString("SendPage_PickerFile"));
             fileButton.RootButton.Click += FileButton_Click;
-            var folderButton = new SendItemButtonControl("\uE8B7", "文件夹");
+            var folderButton = new SendItemButtonControl("\uE8B7", LocalizeManager.GetLocalizedString("SendPage_PickerFolder"));
             folderButton.RootButton.Click += FolderButton_Click;
             SelectSendItemButtonsStackPanel.Children.Add(textButton);
             SelectSendItemButtonsStackPanel.Children.Add(fileButton);
             SelectSendItemButtonsStackPanel.Children.Add(folderButton);
 
-            var addTextButton = new SendItemButtonControl("\uEA37", "文本");
+            var addTextButton = new SendItemButtonControl("\uEA37", LocalizeManager.GetLocalizedString("SendPage_PickerText"));
             addTextButton.RootButton.Click += TextButton_Click;
-            var addFileButton = new SendItemButtonControl("\uE7C3", "文件");
+            var addFileButton = new SendItemButtonControl("\uE7C3", LocalizeManager.GetLocalizedString("SendPage_PickerFile"));
             addFileButton.RootButton.Click += FileButton_Click;
-            var addFolderButton = new SendItemButtonControl("\uE8B7", "文件夹");
+            var addFolderButton = new SendItemButtonControl("\uE8B7", LocalizeManager.GetLocalizedString("SendPage_PickerFolder"));
             addFolderButton.RootButton.Click += FolderButton_Click;
             AddFlyoutVariableSizedWrapGrid.Children.Add(addTextButton);
             AddFlyoutVariableSizedWrapGrid.Children.Add(addFileButton);
@@ -270,6 +275,8 @@ namespace UniversalSend.Views
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            if (ShareOperationSession.IsActive)
+                ShareOperationSession.Cancel();
             SendTaskManager.SendTasks.Clear();
             UpdateView();
         }
@@ -308,15 +315,16 @@ namespace UniversalSend.Views
                     var ip = (control.IPAddressTextBox.Text ?? "").Trim();
                     if (!StringHelper.IsIpaddr(ip))
                     {
-                        control.ErrorMessageTextBlock.Text = "错误：请输入正确的 IP 地址";
+                        control.ErrorMessageTextBlock.Text =
+                            LocalizeManager.GetLocalizedString("SendPage_ManualSendInvalidIp");
                         return;
                     }
                     device = await DeviceManager.FindDeviceByIPAsync(ip);
                     if (device == null)
                     {
-                        control.ErrorMessageTextBlock.Text =
-                            "错误：未找到 " + ip + " 上的 LocalSend 设备（默认端口 " +
-                            ProtocolConstants.DefaultPort + "）";
+                        control.ErrorMessageTextBlock.Text = string.Format(
+                            LocalizeManager.GetLocalizedString("SendPage_ManualSendDeviceNotFound"),
+                            ip, ProtocolConstants.DefaultPort);
                         return;
                     }
                 }
@@ -326,14 +334,17 @@ namespace UniversalSend.Views
                     int lastOctet;
                     if (!int.TryParse(tag, out lastOctet) || lastOctet < 1 || lastOctet > 254)
                     {
-                        control.ErrorMessageTextBlock.Text = "错误：请输入 1–254 的标签数字";
+                        control.ErrorMessageTextBlock.Text =
+                            LocalizeManager.GetLocalizedString("SendPage_ManualSendInvalidTag");
                         return;
                     }
-                    control.ErrorMessageTextBlock.Text = "正在寻找与标签对应的主机……";
+                    control.ErrorMessageTextBlock.Text =
+                        LocalizeManager.GetLocalizedString("SendPage_ManualSendSearchingForTag");
                     device = await DeviceManager.FindDeviceByHashTagAsync(tag);
                     if (device == null)
                     {
-                        control.ErrorMessageTextBlock.Text = "错误：没有找到与标签 #" + tag + " 对应的主机";
+                        control.ErrorMessageTextBlock.Text = string.Format(
+                            LocalizeManager.GetLocalizedString("SendPage_ManualSendTagNotFound"), tag);
                         return;
                     }
                 }
@@ -342,7 +353,8 @@ namespace UniversalSend.Views
             }
             catch (Exception ex)
             {
-                control.ErrorMessageTextBlock.Text = "查找失败：" + ex.Message;
+                control.ErrorMessageTextBlock.Text = string.Format(
+                    LocalizeManager.GetLocalizedString("SendPage_ManualSendLookupFailed"), ex.Message);
             }
             finally
             {
@@ -367,21 +379,11 @@ namespace UniversalSend.Views
             {
                 DeviceManager.ClearKnownDevices();
                 await LocalSendRuntime.AnnounceAsync();
+                var favoritesTask = ProbeFavoritesAsync();
                 await Task.Delay(AnnounceSettleDelayMs);
-                var favorites = FavoriteManager.GetSnapshot()
-                    .Where(favorite => favorite != null && !string.IsNullOrWhiteSpace(favorite.IPAddr))
-                    .ToList();
-                var favoriteResults = await Task.WhenAll(favorites.Select(favorite =>
-                {
-                    var port = favorite.Port > 0 && favorite.Port <= 65535
-                        ? (int)favorite.Port
-                        : ProtocolConstants.DefaultPort;
-                    return DeviceManager.FindDeviceByIPAsync(favorite.IPAddr, port);
-                }));
-                foreach (var device in favoriteResults)
-                    DeviceManager.AddKnownDevices(device);
-                if (includeSubnetScan)
+                if (includeSubnetScan && DeviceManager.GetKnownDevicesSnapshot().Count == 0)
                     await DeviceManager.SearchKnownDevicesAsync();
+                await favoritesTask;
             }
             catch (Exception ex)
             {
@@ -394,6 +396,25 @@ namespace UniversalSend.Views
                 SearchDevicesButtonProgressRing.Visibility = Visibility.Collapsed;
                 _isSearching = false;
             }
+        }
+
+        private async Task ProbeFavoritesAsync()
+        {
+            var favorites = FavoriteManager.GetSnapshot()
+                .Where(favorite => favorite != null && !string.IsNullOrWhiteSpace(favorite.IPAddr))
+                .ToList();
+            await Task.WhenAll(favorites.Select(async favorite =>
+            {
+                var port = favorite.Port > 0 && favorite.Port <= 65535
+                    ? (int)favorite.Port
+                    : ProtocolConstants.DefaultPort;
+                var device = await DeviceManager.FindDeviceByIPAsync(favorite.IPAddr, port, favorite.Fingerprint);
+                if (device == null)
+                    return;
+                if (string.IsNullOrEmpty(favorite.Fingerprint) && !string.IsNullOrEmpty(device.Fingerprint))
+                    FavoriteManager.RememberFingerprint(favorite, device.Fingerprint);
+                DeviceManager.AddKnownDevices(device);
+            }));
         }
 
         private async void FavoriteButton_Click(object sender, RoutedEventArgs e)

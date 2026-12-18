@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,18 +52,19 @@ namespace UniversalSend.Models.Tls
         private static async Task LoadCoreAsync()
         {
             byte[] pfx = null;
+            StorageFile existingFile = null;
             try
             {
                 var item = await ApplicationData.Current.LocalFolder.TryGetItemAsync(IdentityFileName).AsTask()
                     .ConfigureAwait(false);
-                var file = item as StorageFile;
-                if (file != null)
-                    pfx = await ReadBytesAsync(file).ConfigureAwait(false);
+                existingFile = item as StorageFile;
+                if (existingFile != null)
+                    pfx = await ReadBytesAsync(existingFile).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 RuntimeLog.Write("TLS identity read failed: " + ex.GetType().Name + ": " + ex.Message);
-                pfx = null;
+                throw new InvalidOperationException("TLS identity exists but could not be read; it was not replaced.", ex);
             }
 
             X509Certificate2 certificate = null;
@@ -85,6 +88,25 @@ namespace UniversalSend.Models.Tls
                 }
             }
 
+            if (existingFile != null && certificate == null)
+            {
+                string backupName;
+                try
+                {
+                    var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                    await existingFile.RenameAsync("tls-identity-v1.corrupt-" + stamp + ".pfx",
+                        NameCollisionOption.GenerateUniqueName).AsTask().ConfigureAwait(false);
+                    backupName = existingFile.Name;
+                }
+                catch (Exception ex)
+                {
+                    RuntimeLog.Write("TLS identity backup failed: " + ex.GetType().Name + ": " + ex.Message);
+                    throw new InvalidOperationException("Invalid TLS identity could not be backed up; it was not replaced.", ex);
+                }
+                RuntimeLog.Write("TLS identity invalid; backup=" + backupName + "; generating a replacement identity");
+                pfx = null;
+            }
+
             if (certificate == null)
             {
                 var generated = await Task.Run(() => UniversalSendTlsIdentity.Create()).ConfigureAwait(false);
@@ -95,9 +117,7 @@ namespace UniversalSend.Models.Tls
                 if (!certificate.HasPrivateKey)
                     throw new InvalidOperationException("Generated TLS identity has no private key.");
                 fingerprint = generated.Fingerprint;
-                var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(IdentityFileName,
-                    CreationCollisionOption.ReplaceExisting).AsTask().ConfigureAwait(false);
-                await FileIO.WriteBytesAsync(file, pfx).AsTask().ConfigureAwait(false);
+                await PersistIdentityAsync(pfx).ConfigureAwait(false);
             }
 
             var winRtCertificate = await FindOrImportClientCertificateAsync(pfx, fingerprint).ConfigureAwait(false);
@@ -114,6 +134,33 @@ namespace UniversalSend.Models.Tls
             byte[] bytes;
             CryptographicBuffer.CopyToByteArray(buffer, out bytes);
             return bytes;
+        }
+
+        private static async Task PersistIdentityAsync(byte[] pfx)
+        {
+            var folder = ApplicationData.Current.LocalFolder;
+            var tempName = IdentityFileName + ".new-" + Guid.NewGuid().ToString("N");
+            var temp = await folder.CreateFileAsync(tempName, CreationCollisionOption.FailIfExists)
+                .AsTask().ConfigureAwait(false);
+            try
+            {
+                await FileIO.WriteBytesAsync(temp, pfx).AsTask().ConfigureAwait(false);
+                var readBack = await ReadBytesAsync(temp).ConfigureAwait(false);
+                if (readBack.Length != pfx.Length)
+                    throw new IOException("TLS identity verification failed after writing.");
+                for (var i = 0; i < pfx.Length; i++)
+                {
+                    if (readBack[i] != pfx[i])
+                        throw new IOException("TLS identity verification failed after writing.");
+                }
+                await temp.MoveAsync(folder, IdentityFileName, NameCollisionOption.ReplaceExisting)
+                    .AsTask().ConfigureAwait(false);
+            }
+            catch
+            {
+                try { await temp.DeleteAsync(StorageDeleteOption.PermanentDelete).AsTask().ConfigureAwait(false); } catch { }
+                throw;
+            }
         }
 
         private static async Task<Certificate> FindOrImportClientCertificateAsync(byte[] pfx, string fingerprint)

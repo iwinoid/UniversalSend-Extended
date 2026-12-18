@@ -31,7 +31,7 @@
         </ScrollViewer>
         <Grid Grid.Row="2">
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right">
-                <Button Content="关闭" Name="CancelButton" x:FieldModifier="public" Margin="0,0,4,0"/>
+                <Button x:Uid="Common_CloseButton" Name="CancelButton" x:FieldModifier="public" Margin="0,0,4,0"/>
             </StackPanel>
         </Grid>
     </Grid>

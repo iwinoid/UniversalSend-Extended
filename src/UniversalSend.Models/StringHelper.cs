@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using Windows.ApplicationModel.Resources;
 using Windows.UI.Xaml.Data;
 
 namespace UniversalSend.Models
@@ -42,7 +43,9 @@ namespace UniversalSend.Models
             var history = value as History;
             if (history == null)
                 return value == null ? "" : value.ToString();
-            var deviceAlias = "未知设备";
+            var deviceAlias = ResourceLoader.GetForViewIndependentUse().GetString("Common_UnknownDevice");
+            if (string.IsNullOrEmpty(deviceAlias))
+                deviceAlias = "Unknown device";
             if (history.Device != null && !string.IsNullOrEmpty(history.Device.Alias))
                 deviceAlias = history.Device.Alias;
             var size = history.File == null ? 0 : history.File.Size;

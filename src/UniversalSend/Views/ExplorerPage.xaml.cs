@@ -135,7 +135,7 @@ namespace UniversalSend.Views
                 lvFiles.ItemContainerStyle = ListViewModeListViewItemStyle;
                 lvFiles.ItemsPanel = ListViewModeItemsPanelTemplate;
                 ViewModeButtonIcon.Glyph = "\uEA37";
-                ViewModeButton.Label = "网格视图";
+                ViewModeButton.Label = LocalizeManager.GetLocalizedString("ExplorerPage_GridViewLabel");
             }
             else
             {
@@ -143,13 +143,13 @@ namespace UniversalSend.Views
                 lvFiles.ItemContainerStyle = GridViewModeListViewItemStyle;
                 lvFiles.ItemsPanel = GridViewModeItemsPanelTemplate;
                 ViewModeButtonIcon.Glyph = "\uF0E2";
-                ViewModeButton.Label = "列表视图";
+                ViewModeButton.Label = LocalizeManager.GetLocalizedString("ExplorerPage_ListViewLabel");
             }
         }
 
         private void UpdateFolderPathTextBlock()
         {
-            var path = new StringBuilder("根目录");
+            var path = new StringBuilder(LocalizeManager.GetLocalizedString("ExplorerPage_RootFolder"));
             foreach (var folder in _folderStack)
                 path.Append('/').Append(folder.Name);
             FolderPathTextBlock.Text = path.ToString();
@@ -330,9 +330,9 @@ namespace UniversalSend.Views
             ListViewFlyout_Open.Visibility = hasItem ? Visibility.Visible : Visibility.Collapsed;
             ListViewFlyout_Paste.Visibility = _clipboardItem != null ? Visibility.Visible : Visibility.Collapsed;
             if (_rightTabedItem is StorageFile)
-                ListViewFlyout_OpenFilePath.Text = "打开文件位置";
+                ListViewFlyout_OpenFilePath.Text = LocalizeManager.GetLocalizedString("ExplorerPage_OpenFileLocation");
             else if (_rightTabedItem is StorageFolder)
-                ListViewFlyout_OpenFilePath.Text = "打开文件夹位置";
+                ListViewFlyout_OpenFilePath.Text = LocalizeManager.GetLocalizedString("ExplorerPage_OpenFolderLocation");
         }
 
         private void ListViewFlyout_Cut_Click(object sender, RoutedEventArgs e)
@@ -385,9 +385,9 @@ namespace UniversalSend.Views
                 return;
             var dialog = new ContentDialog
             {
-                Title = "确定要删除项目“" + _rightTabedItem.Name + "”吗？",
-                PrimaryButtonText = "否",
-                SecondaryButtonText = "是",
+                Title = string.Format(LocalizeManager.GetLocalizedString("ExplorerPage_DeleteConfirmTitle"), _rightTabedItem.Name),
+                PrimaryButtonText = LocalizeManager.GetLocalizedString("Common_No"),
+                SecondaryButtonText = LocalizeManager.GetLocalizedString("Common_Yes"),
                 DefaultButton = ContentDialogButton.Primary,
             };
             var result = await dialog.ShowAsync();

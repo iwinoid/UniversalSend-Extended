@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UniversalSend.Models;
 using UniversalSend.Models.Tasks;
@@ -11,6 +12,8 @@ namespace UniversalSend.Views
 {
     public sealed partial class FileReceivingPage : Page
     {
+        private readonly List<ReceiveTask> _boundTasks = new List<ReceiveTask>();
+
         public FileReceivingPage()
         {
             this.InitializeComponent();
@@ -41,8 +44,13 @@ namespace UniversalSend.Views
         public void UpdateUI()
         {
             var tasks = ReceiveTaskManager.ReceivingTasks;
-            FileReceivingListView.ItemsSource = null;
-            FileReceivingListView.ItemsSource = tasks;
+            if (!SameTasks(tasks))
+            {
+                _boundTasks.Clear();
+                _boundTasks.AddRange(tasks);
+                FileReceivingListView.ItemsSource = null;
+                FileReceivingListView.ItemsSource = tasks;
+            }
             var total = tasks.Count;
             var done = tasks.Count(task => task.TaskState == ReceiveTask.ReceiveTaskStates.Done);
             var canceled = tasks.Count(task => task.TaskState == ReceiveTask.ReceiveTaskStates.Canceled);
@@ -59,29 +67,46 @@ namespace UniversalSend.Views
             FinishButton.Visibility = terminal == total && total > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (total == 0)
             {
-                PageHeader.Text = "等待接收文件……";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_WaitingForFiles");
                 ProgressBarLabel.Text = "";
             }
             else if (terminal < total)
             {
-                PageHeader.Text = "正在接收文件……";
-                ProgressBarLabel.Text = $"已完成 {done}/{total}";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_ReceivingFiles");
+                ProgressBarLabel.Text = string.Format(
+                    LocalizeManager.GetLocalizedString("FileReceivingPage_CompletedCount"), done, total);
             }
             else if (done == total)
             {
-                PageHeader.Text = "接收完成";
-                ProgressBarLabel.Text = "已完成";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_ReceiveComplete");
+                ProgressBarLabel.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_AllDone");
             }
             else if (canceled > 0 && done == 0 && errors == 0)
             {
-                PageHeader.Text = "传输已取消";
-                ProgressBarLabel.Text = "已取消";
+                PageHeader.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_TransferCanceled");
+                ProgressBarLabel.Text = LocalizeManager.GetLocalizedString("FileReceivingPage_Canceled");
             }
             else
             {
-                PageHeader.Text = done > 0 ? "部分文件接收失败" : "接收失败";
-                ProgressBarLabel.Text = $"成功 {done}/{total}，失败或取消 {total - done}/{total}";
+                PageHeader.Text = LocalizeManager.GetLocalizedString(done > 0
+                    ? "FileReceivingPage_SomeFilesFailed"
+                    : "FileReceivingPage_ReceiveFailed");
+                ProgressBarLabel.Text = string.Format(
+                    LocalizeManager.GetLocalizedString("FileReceivingPage_SuccessFailureCount"),
+                    done, total, total - done, total);
             }
+        }
+
+        private bool SameTasks(List<ReceiveTask> tasks)
+        {
+            if (_boundTasks.Count != tasks.Count)
+                return false;
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                if (!ReferenceEquals(_boundTasks[i], tasks[i]))
+                    return false;
+            }
+            return true;
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)

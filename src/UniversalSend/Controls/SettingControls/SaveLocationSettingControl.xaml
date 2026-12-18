@@ -16,6 +16,6 @@
             <RowDefinition/>
         </Grid.RowDefinitions>
         <TextBlock Name="PathTextBlock"/>
-        <Button Grid.Row="1" Name="MainButton" Content="更改目录" Click="MainButton_Click"/>
+        <Button Grid.Row="1" Name="MainButton" x:Uid="SaveLocationSettingControl_ChangeFolderButton" Click="MainButton_Click"/>
     </Grid>
 </UserControl>

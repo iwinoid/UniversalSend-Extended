@@ -28,8 +28,8 @@
             <Grid Grid.Row="2" Name="ReceiveDeviceGrid" HorizontalAlignment="Center" Margin="8">
                 
             </Grid>
-            <TextBlock HorizontalAlignment="Center" Name="PrepareLabel" Grid.Row="4" Text="等待响应中……"/>
-            <Button HorizontalAlignment="Center" Grid.Row="5" Content="取消" Click="CancelButton_Click" Margin="8,8,8,24"/>
+            <TextBlock HorizontalAlignment="Center" Name="PrepareLabel" Grid.Row="4" x:Uid="FileSendingPage_PrepareLabel"/>
+            <Button HorizontalAlignment="Center" Grid.Row="5" x:Uid="Common_CancelButton" Click="CancelButton_Click" Margin="8,8,8,24"/>
         </Grid>
         <Grid Name="SendingControls" Visibility="Collapsed">
             <Grid.RowDefinitions>
@@ -37,7 +37,7 @@
                 <RowDefinition/>
                 <RowDefinition Height="auto"/>
             </Grid.RowDefinitions>
-            <TextBlock Name="PageHeader" Margin="24" Text="正在发送文件……"/>
+            <TextBlock Name="PageHeader" Margin="24" x:Uid="FileSendingPage_PageHeader"/>
             <ListView Margin="24,0,24,0" Name="FileSendingListView" Grid.Row="1">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="tasks:SendTask">
@@ -48,26 +48,26 @@
                                 <RowDefinition/>
                             </Grid.RowDefinitions>
                             <TextBlock Text="{x:Bind File.FileName}"/>
-                            <TextBlock Grid.Row="1" Foreground="{ThemeResource SystemAccentColor}" Text="{x:Bind TaskState, Converter={StaticResource EnumDescriptionConverter}}"/>
-                            <TextBlock Grid.Row="2" FontSize="12" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" Text="{x:Bind ProgressText}"/>
+                            <TextBlock Grid.Row="1" Foreground="{ThemeResource SystemAccentColor}" Text="{x:Bind TaskState, Mode=OneWay, Converter={StaticResource EnumDescriptionConverter}}"/>
+                            <TextBlock Grid.Row="2" FontSize="12" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" Text="{x:Bind ProgressText, Mode=OneWay}"/>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
             <StackPanel Grid.Row="2" Margin="24" Padding="8">
-                <TextBlock Name="ProgressBarLabel" Text="总进度"/>
+                <TextBlock Name="ProgressBarLabel" x:Uid="FileSendingPage_TotalProgress"/>
                 <ProgressBar Name="MainProgressBar" Margin="0,4,0,0"/>
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,4,0,0">
                     <Button Name="CancelButton" Click="CancelButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <FontIcon  Glyph="&#xE711;" Margin="0,4,6,0"/>
-                            <TextBlock VerticalAlignment="Center" Text="取消"/>
+                            <TextBlock VerticalAlignment="Center" x:Uid="Common_CancelLabel"/>
                         </StackPanel>
                     </Button>
                     <Button Name="FinishButton" Visibility="Collapsed" Click="FinishButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <FontIcon  Glyph="&#xE8FB;" Margin="0,4,6,0"/>
-                            <TextBlock VerticalAlignment="Center" Text="完成"/>
+                            <TextBlock VerticalAlignment="Center" x:Uid="Common_DoneLabel"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>

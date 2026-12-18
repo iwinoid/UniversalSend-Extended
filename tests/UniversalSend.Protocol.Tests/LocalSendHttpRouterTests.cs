@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -115,6 +116,30 @@ public class LocalSendHttpRouterTests
         Assert.Single(rig.Host.Prompts);
         Assert.False(string.IsNullOrEmpty(obj["sessionId"]!.Value<string>()));
         Assert.False(string.IsNullOrEmpty(obj["files"]!["f1"]!.Value<string>()));
+    }
+
+    [Fact]
+    public async Task Prepare_rejects_bad_pin_before_reading_the_body()
+    {
+        await using var rig = new Rig(pin: "2468");
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, rig.Server.Port);
+        using var stream = tcp.GetStream();
+        var head = "POST " + PreparePath + "?pin=0000 HTTP/1.1\r\n" +
+                   "Host: 127.0.0.1\r\n" +
+                   "Content-Type: application/json\r\n" +
+                   "Content-Length: 64000000\r\n" +
+                   "Connection: close\r\n\r\n";
+        var headBytes = Encoding.ASCII.GetBytes(head);
+        await stream.WriteAsync(headBytes, 0, headBytes.Length);
+        var buffer = new byte[4096];
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var read = await stream.ReadAsync(buffer, 0, buffer.Length, timeout.Token);
+
+        var response = Encoding.ASCII.GetString(buffer, 0, read);
+        Assert.StartsWith("HTTP/1.1 401", response);
+        Assert.Empty(rig.Host.Prompts);
+        Assert.False(rig.Sessions.HasPendingUpload);
     }
 
     [Fact]

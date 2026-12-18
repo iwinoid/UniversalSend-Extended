@@ -6,16 +6,18 @@ namespace UniversalSend.Models
 {
     public class Favorite
     {
-        public Favorite(string deviceName, string ipAddr, long port)
+        public Favorite(string deviceName, string ipAddr, long port, string fingerprint = null)
         {
             DeviceName = deviceName;
             IPAddr = ipAddr;
             Port = port;
+            Fingerprint = fingerprint ?? "";
         }
 
         public string DeviceName { get; set; }
         public string IPAddr { get; set; }
         public long Port { get; set; }
+        public string Fingerprint { get; set; }
     }
 
     public static class FavoriteManager
@@ -79,15 +81,35 @@ namespace UniversalSend.Models
             }
         }
 
-        public static void UpdateFavorite(Favorite favorite, string deviceName, string ipAddr, long port)
+        public static void UpdateFavorite(Favorite favorite, string deviceName, string ipAddr, long port,
+            string fingerprint = null)
         {
             if (favorite == null)
                 return;
             lock (Gate)
             {
+                var addressChanged = !string.Equals(favorite.IPAddr, ipAddr, StringComparison.OrdinalIgnoreCase) ||
+                                     favorite.Port != port;
                 favorite.DeviceName = deviceName;
                 favorite.IPAddr = ipAddr;
                 favorite.Port = port;
+                if (!string.IsNullOrWhiteSpace(fingerprint))
+                    favorite.Fingerprint = fingerprint;
+                else if (addressChanged)
+                    favorite.Fingerprint = "";
+                SaveLocked();
+            }
+        }
+
+        public static void RememberFingerprint(Favorite favorite, string fingerprint)
+        {
+            if (favorite == null || string.IsNullOrWhiteSpace(fingerprint))
+                return;
+            lock (Gate)
+            {
+                if (string.Equals(favorite.Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase))
+                    return;
+                favorite.Fingerprint = fingerprint;
                 SaveLocked();
             }
         }
