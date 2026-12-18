@@ -150,6 +150,11 @@ namespace UniversalSend.Models.Protocol
         {
             if (!string.Equals(request.Method, "POST", StringComparison.Ordinal))
                 return MethodNotAllowed("POST");
+            string pin = null;
+            request.Query.TryGetValue("pin", out pin);
+            var pinCheck = _sessions.CheckPinBeforeBody(request.PeerAddress, pin);
+            if (pinCheck != null)
+                return HttpWireResponse.Error(pinCheck.StatusCode, pinCheck.Message);
             PrepareUploadRequestDto dto;
             try
             {
@@ -166,8 +171,6 @@ namespace UniversalSend.Models.Protocol
             if (!IsPeerCertificateConsistent(request.IsTls, request.PeerCertificateFingerprint, dto.Info.Fingerprint))
                 return HttpWireResponse.Error(403, "Fingerprint does not match the client certificate");
 
-            string pin = null;
-            request.Query.TryGetValue("pin", out pin);
             var start = _sessions.TryBeginPrepare(request.PeerAddress, pin, dto);
             if (!start.IsPending)
                 return HttpWireResponse.Error(start.StatusCode, start.Message);

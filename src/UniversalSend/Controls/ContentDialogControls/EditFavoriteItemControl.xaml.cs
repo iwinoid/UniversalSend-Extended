@@ -1,3 +1,4 @@
+using System;
 using UniversalSend.Models;
 using UniversalSend.Models.Data;
 using UniversalSend.Models.Protocol;
@@ -11,12 +12,15 @@ namespace UniversalSend.Controls.ContentDialogControls
     public sealed partial class EditFavoriteItemControl : UserControl
     {
         public Favorite Favorite { get; set; }
+        private string _knownFingerprint;
+        private bool _closed;
 
         public EditFavoriteItemControl(Favorite favorite)
         {
             InitializeComponent();
             Favorite = favorite;
-            TitleTextBlock.Text = "编辑";
+            _knownFingerprint = favorite == null ? null : favorite.Fingerprint;
+            TitleTextBlock.Text = LocalizeManager.GetLocalizedString("EditFavoriteItemControl_EditTitle");
             DeviceNameTextBox.Text = Favorite.DeviceName;
             IPAddrTextBox.Text = Favorite.IPAddr;
             PortTextBox.Text = Favorite.Port.ToString();
@@ -25,7 +29,7 @@ namespace UniversalSend.Controls.ContentDialogControls
         public EditFavoriteItemControl()
         {
             InitializeComponent();
-            TitleTextBlock.Text = "添加到收藏夹";
+            TitleTextBlock.Text = LocalizeManager.GetLocalizedString("EditFavoriteItemControl_AddTitle");
             DeleteButton.Visibility = Visibility.Collapsed;
             PortTextBox.Text = ProtocolConstants.DefaultPort.ToString();
         }
@@ -33,8 +37,9 @@ namespace UniversalSend.Controls.ContentDialogControls
         public EditFavoriteItemControl(Device device)
         {
             InitializeComponent();
-            TitleTextBlock.Text = "添加到收藏夹";
+            TitleTextBlock.Text = LocalizeManager.GetLocalizedString("EditFavoriteItemControl_AddTitle");
             DeleteButton.Visibility = Visibility.Collapsed;
+            _knownFingerprint = device == null ? null : device.Fingerprint;
             if (device != null)
             {
                 DeviceNameTextBox.Text = device.Alias;
@@ -49,10 +54,11 @@ namespace UniversalSend.Controls.ContentDialogControls
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            _closed = true;
             ProgramData.ContentDialogManager.HideContentDialog();
         }
 
-        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
             var deviceName = (DeviceNameTextBox.Text ?? "").Trim();
             if (deviceName.Length == 0)
@@ -78,20 +84,48 @@ namespace UniversalSend.Controls.ContentDialogControls
                 port = parsedPort;
             }
 
+            var addressChanged = Favorite != null &&
+                                 (!string.Equals(Favorite.IPAddr, ipAddress, StringComparison.OrdinalIgnoreCase) ||
+                                  Favorite.Port != port);
+            var fingerprint = _knownFingerprint ?? "";
+            if (string.IsNullOrWhiteSpace(fingerprint) || addressChanged)
+            {
+                SaveButton.IsEnabled = false;
+                try
+                {
+                    var resolved = await DeviceManager.FindDeviceByIPAsync(ipAddress, (int)port);
+                    fingerprint = resolved == null || string.IsNullOrEmpty(resolved.Fingerprint)
+                        ? ""
+                        : resolved.Fingerprint;
+                }
+                catch
+                {
+                    fingerprint = "";
+                }
+                finally
+                {
+                    if (!_closed)
+                        SaveButton.IsEnabled = true;
+                }
+                if (_closed)
+                    return;
+            }
+            _closed = true;
             if (Favorite == null)
             {
-                Favorite = new Favorite(deviceName, ipAddress, port);
+                Favorite = new Favorite(deviceName, ipAddress, port, fingerprint);
                 FavoriteManager.AddFavorite(Favorite);
             }
             else
             {
-                FavoriteManager.UpdateFavorite(Favorite, deviceName, ipAddress, port);
+                FavoriteManager.UpdateFavorite(Favorite, deviceName, ipAddress, port, fingerprint);
             }
             ProgramData.ContentDialogManager.HideContentDialog();
         }
 
         private void DeleteButton_Click(object sender, RoutedEventArgs e)
         {
+            _closed = true;
             FavoriteManager.RemoveFavorite(Favorite);
             ProgramData.ContentDialogManager.HideContentDialog();
         }

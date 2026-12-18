@@ -141,6 +141,7 @@
     <Compile Include="SystemHelper.cs" />
     <Compile Include="Tasks\ReceiveTask.cs" />
     <Compile Include="Tasks\SendTask.cs" />
+    <Compile Include="Tasks\TaskChangeNotifier.cs" />
     <EmbeddedResource Include="Properties\UniversalSend.Models.rd.xml" />
   </ItemGroup>
   <ItemGroup>

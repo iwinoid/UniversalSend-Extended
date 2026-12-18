@@ -25,10 +25,10 @@ namespace UniversalSend.Models.Tls
         {
             if (localInfo == null)
                 throw new ArgumentNullException(nameof(localInfo));
-            RequireHttpsPeer(peer);
+            RequireHttpsPeer(peer, allowUnpinned: true);
             var uri = LocalSendV2Client.BuildApiUri("https", peer.Host, peer.Port, "register", null);
             using (var request = CreateJsonPost(uri, localInfo))
-            using (var response = await SendAsync(peer, request, cancellationToken).ConfigureAwait(false))
+            using (var response = await SendAsync(peer, request, cancellationToken, allowUnpinned: true).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
                     throw await ReadErrorAsync(response).ConfigureAwait(false);
@@ -39,10 +39,10 @@ namespace UniversalSend.Models.Tls
         public async Task<DeviceInfoDto> GetInfoAsync(LocalSendPeer peer,
             CancellationToken cancellationToken = default(CancellationToken))
         {
-            RequireHttpsPeer(peer);
+            RequireHttpsPeer(peer, allowUnpinned: true);
             var uri = LocalSendV2Client.BuildApiUri("https", peer.Host, peer.Port, "info", null);
             using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
-            using (var response = await SendAsync(peer, request, cancellationToken).ConfigureAwait(false))
+            using (var response = await SendAsync(peer, request, cancellationToken, allowUnpinned: true).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
                     throw await ReadErrorAsync(response).ConfigureAwait(false);
@@ -56,13 +56,13 @@ namespace UniversalSend.Models.Tls
         {
             if (uploadRequest == null)
                 throw new ArgumentNullException(nameof(uploadRequest));
-            RequireHttpsPeer(peer);
+            RequireHttpsPeer(peer, allowUnpinned: false);
             var query = pin == null
                 ? null
                 : new[] { new KeyValuePair<string, string>("pin", pin) };
             var uri = LocalSendV2Client.BuildApiUri("https", peer.Host, peer.Port, "prepare-upload", query);
             using (var request = CreateJsonPost(uri, uploadRequest))
-            using (var response = await SendAsync(peer, request, cancellationToken).ConfigureAwait(false))
+            using (var response = await SendAsync(peer, request, cancellationToken, allowUnpinned: false).ConfigureAwait(false))
             {
                 var status = (int)response.StatusCode;
                 if (status == 204)
@@ -83,7 +83,7 @@ namespace UniversalSend.Models.Tls
                 throw new ArgumentOutOfRangeException(nameof(contentLength));
             if (string.IsNullOrEmpty(sessionId) || string.IsNullOrEmpty(fileId) || string.IsNullOrEmpty(token))
                 throw new ArgumentException("sessionId, fileId and token are required");
-            RequireHttpsPeer(peer);
+            RequireHttpsPeer(peer, allowUnpinned: false);
             var query = new[]
             {
                 new KeyValuePair<string, string>("sessionId", sessionId),
@@ -98,7 +98,7 @@ namespace UniversalSend.Models.Tls
                 streamContent.Headers.ContentType = new HttpMediaTypeHeaderValue("application/octet-stream");
                 streamContent.Headers.ContentLength = (ulong)contentLength;
                 using (var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = streamContent })
-                using (var response = await SendAsync(peer, request, cancellationToken).ConfigureAwait(false))
+                using (var response = await SendAsync(peer, request, cancellationToken, allowUnpinned: false).ConfigureAwait(false))
                 {
                     if ((int)response.StatusCode != 200)
                         throw await ReadErrorAsync(response).ConfigureAwait(false);
@@ -111,23 +111,26 @@ namespace UniversalSend.Models.Tls
         {
             if (string.IsNullOrEmpty(sessionId))
                 throw new ArgumentException("sessionId is required", nameof(sessionId));
-            RequireHttpsPeer(peer);
+            RequireHttpsPeer(peer, allowUnpinned: false);
             var query = new[] { new KeyValuePair<string, string>("sessionId", sessionId) };
             var uri = LocalSendV2Client.BuildApiUri("https", peer.Host, peer.Port, "cancel", query);
             using (var request = new HttpRequestMessage(HttpMethod.Post, uri))
-            using (var response = await SendAsync(peer, request, cancellationToken).ConfigureAwait(false))
+            using (var response = await SendAsync(peer, request, cancellationToken, allowUnpinned: false).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
                     throw await ReadErrorAsync(response).ConfigureAwait(false);
             }
         }
 
-        private static void RequireHttpsPeer(LocalSendPeer peer)
+        private static void RequireHttpsPeer(LocalSendPeer peer, bool allowUnpinned)
         {
             if (peer == null)
                 throw new ArgumentNullException(nameof(peer));
             if (!string.Equals(peer.Protocol, "https", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("HTTPS client requires an https peer", nameof(peer));
+            if (!allowUnpinned && string.IsNullOrWhiteSpace(peer.Fingerprint))
+                throw new LocalSendException(LocalSendException.NetworkErrorCode,
+                    "HTTPS peer certificate fingerprint is not pinned");
         }
 
         private static HttpRequestMessage CreateJsonPost(Uri uri, object body)
@@ -140,19 +143,20 @@ namespace UniversalSend.Models.Tls
         }
 
         private static async Task<HttpResponseMessage> SendAsync(LocalSendPeer peer, HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, bool allowUnpinned)
         {
             try
             {
                 await TlsDeviceContext.EnsureLoadedAsync().ConfigureAwait(false);
-                var expectedFingerprint = peer.Fingerprint ?? "";
+                var expectedFingerprint = (peer.Fingerprint ?? "").Trim();
+                if (!allowUnpinned && expectedFingerprint.Length == 0)
+                    throw new LocalSendException(LocalSendException.NetworkErrorCode,
+                        "HTTPS peer certificate fingerprint is not pinned");
                 var filter = new HttpBaseProtocolFilter
                 {
                     AllowAutoRedirect = false,
                     AllowUI = false,
                 };
-                // The peer certificate is self-signed and addressed by IP, so the system chain
-                // and host-name checks cannot apply. Identity is then pinned by SHA-256 below.
                 filter.IgnorableServerCertificateErrors.Add(ChainValidationResult.Untrusted);
                 filter.IgnorableServerCertificateErrors.Add(ChainValidationResult.InvalidName);
                 filter.IgnorableServerCertificateErrors.Add(ChainValidationResult.RevocationFailure);
@@ -173,8 +177,9 @@ namespace UniversalSend.Models.Tls
                             CryptographicBuffer.CopyToByteArray(args.ServerCertificate.GetCertificateBlob(), out raw);
                             var actual = ProtocolCrypto.CertificateFingerprint(raw);
                             accept = now >= validFrom && now <= validTo &&
-                                     (string.IsNullOrEmpty(expectedFingerprint) ||
-                                      string.Equals(actual, expectedFingerprint, StringComparison.OrdinalIgnoreCase));
+                                     (string.IsNullOrEmpty(expectedFingerprint)
+                                         ? allowUnpinned
+                                         : string.Equals(actual, expectedFingerprint, StringComparison.OrdinalIgnoreCase));
                         }
                     }
                     catch

@@ -10,22 +10,22 @@
     d:DesignWidth="400">
 
     <StackPanel>
-        <TextBlock Text="手动发送"  Style="{ThemeResource TitleTextBlockStyle}"/>
+        <TextBlock x:Uid="ManualSendControl_Title" Style="{ThemeResource TitleTextBlockStyle}"/>
         <Pivot Name="MainPivot" SelectionChanged="MainPivot_SelectionChanged">
             <Pivot.Resources>
                 <Style TargetType="PivotHeaderItem">
                     <Setter Property="FontSize" Value="20"/>
                 </Style>
             </Pivot.Resources>
-            <PivotItem Header="标签">
+            <PivotItem x:Uid="ManualSendControl_HashTagPivot">
                 <StackPanel Name="HashTagControls">
-                    <TextBox HorizontalAlignment="Stretch" PlaceholderText="标签" x:FieldModifier="public" Name="HashTagTextBox"/>
+                    <TextBox HorizontalAlignment="Stretch" x:Uid="ManualSendControl_HashTagTextBox" x:FieldModifier="public" Name="HashTagTextBox"/>
 
                 </StackPanel>
             </PivotItem>
-            <PivotItem Header="IP地址">
+            <PivotItem x:Uid="ManualSendControl_IPAddressPivot">
                 <StackPanel Name="IPAddressControls">
-                    <TextBox HorizontalAlignment="Stretch" PlaceholderText="IP地址" x:FieldModifier="public" Name="IPAddressTextBox"/>
+                    <TextBox HorizontalAlignment="Stretch" x:Uid="ManualSendControl_IPAddressTextBox" x:FieldModifier="public" Name="IPAddressTextBox"/>
                 </StackPanel>
             </PivotItem>
         </Pivot>
@@ -33,8 +33,8 @@
         <ProgressBar Visibility="Collapsed" Margin="0,8,0,8" x:FieldModifier="public" Name="LoadingProgressBar" IsIndeterminate="True"/>
         <TextBlock Name="ErrorMessageTextBlock" Foreground="{ThemeResource SystemControlForegroundBaseMediumHighBrush}" x:FieldModifier="public"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-            <Button Content="取消" Name="CancelButton" x:FieldModifier="public" Margin="0,0,4,0"/>
-            <Button Content="确认" Name="ConfirmButton" x:FieldModifier="public"/>
+            <Button x:Uid="Common_CancelButton" Name="CancelButton" x:FieldModifier="public" Margin="0,0,4,0"/>
+            <Button x:Uid="Common_ConfirmButton" Name="ConfirmButton" x:FieldModifier="public"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

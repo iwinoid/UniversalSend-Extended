@@ -21,6 +21,9 @@ namespace UniversalSend.Models.Data
 
     public static class DeviceManager
     {
+        public const int DiscoveryProbeTimeoutMs = 500;
+        public const int DiscoveryConcurrency = 50;
+
         private static readonly object Gate = new object();
         private static readonly List<Device> KnownDevices = new List<Device>();
 
@@ -65,7 +68,7 @@ namespace UniversalSend.Models.Data
                 return;
             var candidates = ipList.Where(ip => !string.IsNullOrWhiteSpace(ip))
                 .Distinct(StringComparer.Ordinal).ToList();
-            var results = await Task.WhenAll(candidates.Select(ip => FindDeviceByIPAsync(ip)));
+            var results = await FindDevicesConcurrentAsync(candidates, DiscoveryProbeTimeoutMs);
             var added = false;
             lock (Gate)
             {
@@ -97,13 +100,13 @@ namespace UniversalSend.Models.Data
         }
 
         public static async Task<Device> FindDeviceByIPAsync(string ip,
-            int port = ProtocolConstants.DefaultPort)
+            int port = ProtocolConstants.DefaultPort, string fingerprint = null, int timeoutMs = 0)
         {
             if (string.IsNullOrWhiteSpace(ip))
                 return null;
             try
             {
-                return await LocalSendRuntime.FindDeviceByAddressAsync(ip, port);
+                return await LocalSendRuntime.FindDeviceByAddressAsync(ip, port, null, fingerprint, timeoutMs);
             }
             catch
             {
@@ -118,8 +121,28 @@ namespace UniversalSend.Models.Data
                 return null;
             var candidates = GetSubnetPrefixes(NetworkHelper.GetIPv4AddrList())
                 .Select(prefix => prefix + lastOctet).Distinct(StringComparer.Ordinal).ToList();
-            var results = await Task.WhenAll(candidates.Select(ip => FindDeviceByIPAsync(ip)));
+            var results = await FindDevicesConcurrentAsync(candidates, DiscoveryProbeTimeoutMs);
             return results.FirstOrDefault(device => device != null);
+        }
+
+        private static async Task<Device[]> FindDevicesConcurrentAsync(IEnumerable<string> ips, int timeoutMs)
+        {
+            using (var gate = new System.Threading.SemaphoreSlim(DiscoveryConcurrency, DiscoveryConcurrency))
+            {
+                var tasks = ips.Select(async ip =>
+                {
+                    await gate.WaitAsync();
+                    try
+                    {
+                        return await FindDeviceByIPAsync(ip, ProtocolConstants.DefaultPort, null, timeoutMs);
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                });
+                return await Task.WhenAll(tasks);
+            }
         }
 
         private static IEnumerable<string> GetSubnetPrefixes(IEnumerable<string> addresses)

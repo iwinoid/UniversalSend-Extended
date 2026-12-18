@@ -8,19 +8,25 @@ namespace UniversalSend.Models
     {
         public static async Task<IUICommand> EmptySendTaskAsync()
         {
-            var messageDialog = new MessageDialog("请至少选择一个文件", "未选择文件");
+            var messageDialog = new MessageDialog(
+                LocalizeManager.GetLocalizedString("MessageDialogManager_NoFilesSelectedMessage"),
+                LocalizeManager.GetLocalizedString("MessageDialogManager_NoFilesSelectedTitle"));
             return await messageDialog.ShowAsync();
         }
 
         public static async Task<IUICommand> FileIsNotExistAsync()
         {
-            var messageDialog = new MessageDialog("文件可能被移动、改名或删除", "找不到该文件");
+            var messageDialog = new MessageDialog(
+                LocalizeManager.GetLocalizedString("MessageDialogManager_FileMissingMessage"),
+                LocalizeManager.GetLocalizedString("MessageDialogManager_FileNotFoundTitle"));
             return await messageDialog.ShowAsync();
         }
 
         public static async Task<IUICommand> ShowUnsupportedFolderPasteAsync()
         {
-            var messageDialog = new MessageDialog("文件夹暂不支持剪切与复制操作", "不支持的操作");
+            var messageDialog = new MessageDialog(
+                LocalizeManager.GetLocalizedString("MessageDialogManager_FolderPasteUnsupportedMessage"),
+                LocalizeManager.GetLocalizedString("MessageDialogManager_UnsupportedOperationTitle"));
             return await messageDialog.ShowAsync();
         }
     }

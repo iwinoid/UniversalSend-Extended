@@ -330,32 +330,41 @@ namespace UniversalSend.Models
         }
 
         public static async Task<Device> FindDeviceByAddressAsync(string ip, int port = ProtocolConstants.DefaultPort,
-            string protocol = null)
+            string protocol = null, string fingerprint = null, int timeoutMs = 0)
         {
-            if (string.IsNullOrEmpty(protocol))
-            {
-                // HTTPS is the default for current LocalSend peers. Trying it first avoids waiting for
-                // a full HTTP timeout on every modern device before falling back to legacy plain HTTP.
-                var preferred = IsEncryptionEnabled() ? "https" : "http";
-                var found = await TryFindDeviceAsync(ip, port, preferred).ConfigureAwait(false);
-                if (found != null)
-                    return found;
-                return await TryFindDeviceAsync(ip, port, preferred == "https" ? "http" : "https")
-                    .ConfigureAwait(false);
-            }
-            var normalized = NormalizeProtocol(protocol);
-            return normalized == null ? null : await TryFindDeviceAsync(ip, port, normalized).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(ip))
+                return null;
+            var normalized = string.IsNullOrEmpty(protocol)
+                ? (IsEncryptionEnabled() ? "https" : "http")
+                : NormalizeProtocol(protocol);
+            if (normalized == null)
+                return null;
+            if (timeoutMs <= 0)
+                timeoutMs = DefaultLookupTimeoutMs;
+            return await TryFindDeviceAsync(ip, port, normalized, fingerprint, timeoutMs).ConfigureAwait(false);
         }
 
-        private static async Task<Device> TryFindDeviceAsync(string ip, int port, string protocol)
+        private const int DefaultLookupTimeoutMs = 4000;
+
+        private static async Task<Device> TryFindDeviceAsync(string ip, int port, string protocol,
+            string expectedFingerprint, int timeoutMs)
         {
             try
             {
-                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4)))
+                using (var timeout = new CancellationTokenSource(timeoutMs))
                 {
-                    var peer = new LocalSendPeer { Host = ip, Port = port, Protocol = protocol };
+                    var peer = new LocalSendPeer
+                    {
+                        Host = ip,
+                        Port = port,
+                        Protocol = protocol,
+                        Fingerprint = expectedFingerprint ?? "",
+                    };
                     var info = await Client.GetInfoAsync(peer, timeout.Token).ConfigureAwait(false);
                     if (info == null || string.IsNullOrEmpty(info.Fingerprint))
+                        return null;
+                    if (!string.IsNullOrEmpty(expectedFingerprint) &&
+                        !string.Equals(info.Fingerprint, expectedFingerprint, StringComparison.OrdinalIgnoreCase))
                         return null;
                     return new Device
                     {
@@ -572,7 +581,9 @@ namespace UniversalSend.Models
                     Alias = info.Alias ?? announcement.Alias ?? "",
                     DeviceModel = info.DeviceModel ?? announcement.DeviceModel ?? "",
                     DeviceType = info.DeviceType ?? announcement.DeviceType ?? "",
-                    Fingerprint = info.Fingerprint ?? announcement.Fingerprint,
+                    Fingerprint = protocol == "https"
+                        ? announcement.Fingerprint
+                        : (info.Fingerprint ?? announcement.Fingerprint),
                     IP = remote,
                     Port = announcement.Port,
                     HttpProtocol = protocol,
@@ -721,16 +732,6 @@ namespace UniversalSend.Models
             public void OnUploadProgress(UploadReservation reservation, long bytesReceived)
             {
                 ReceiveTask receiveTask;
-                lock (ReceiveGate)
-                {
-                    if (!ReceiveTasksById.TryGetValue(reservation.FileId, out receiveTask))
-                        return;
-                    if (receiveTask.TaskState == ReceiveTask.ReceiveTaskStates.Waiting)
-                        receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Receiving;
-                    receiveTask.TransferProgress = reservation.ExpectedSize <= 0
-                        ? 100
-                        : Math.Min(100.0, bytesReceived * 100.0 / reservation.ExpectedSize);
-                }
                 var key = reservation.SessionId + ":" + reservation.FileId;
                 var now = Stopwatch.GetTimestamp();
                 var report = false;
@@ -749,7 +750,24 @@ namespace UniversalSend.Models
                         report = true;
                     }
                 }
-                if (report)
+                var stateChanged = false;
+                lock (ReceiveGate)
+                {
+                    if (!ReceiveTasksById.TryGetValue(reservation.FileId, out receiveTask))
+                        return;
+                    if (receiveTask.TaskState == ReceiveTask.ReceiveTaskStates.Waiting)
+                    {
+                        receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Receiving;
+                        stateChanged = true;
+                    }
+                    if (report)
+                    {
+                        receiveTask.TransferProgress = reservation.ExpectedSize <= 0
+                            ? 100
+                            : Math.Min(100.0, bytesReceived * 100.0 / reservation.ExpectedSize);
+                    }
+                }
+                if (report || stateChanged)
                     Raise(ReceiveStateChanged);
             }
 
@@ -768,7 +786,10 @@ namespace UniversalSend.Models
                         receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Done;
                         receiveTask.TransferProgress = 100;
                         if (!string.IsNullOrEmpty(savedFileName))
+                        {
                             receiveTask.file.FileName = savedFileName;
+                            receiveTask.NotifyFileNameChanged();
+                        }
                     }
                     else if (receiveTask.TaskState != ReceiveTask.ReceiveTaskStates.Canceled)
                     {
@@ -844,17 +865,19 @@ namespace UniversalSend.Models
         {
             private readonly StorageFile _tempFile;
             private readonly StorageFolder _destinationFolder;
+            private readonly string _desiredName;
             private readonly IRandomAccessStream _randomAccess;
             private Stream _stream;
             private bool _streamsClosed;
             private bool _committed;
             private bool _aborted;
 
-            private UwpUploadTarget(StorageFile tempFile, StorageFolder destinationFolder, string savedFileName,
-                IRandomAccessStream randomAccess, Stream stream)
+            private UwpUploadTarget(StorageFile tempFile, StorageFolder destinationFolder, string desiredName,
+                string savedFileName, IRandomAccessStream randomAccess, Stream stream)
             {
                 _tempFile = tempFile;
                 _destinationFolder = destinationFolder;
+                _desiredName = desiredName;
                 SavedFileName = savedFileName;
                 _randomAccess = randomAccess;
                 _stream = stream;
@@ -866,17 +889,27 @@ namespace UniversalSend.Models
             public static async Task<UwpUploadTarget> CreateAsync(string desiredName)
             {
                 var destination = await GetReceiveFolderAsync();
-                var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var item in await destination.GetItemsAsync())
-                    existing.Add(item.Name);
-                var savedName = ProtocolHelpers.MakeUniqueFileName(desiredName, existing);
+                var savedName = await PickUniqueNameAsync(destination, desiredName).ConfigureAwait(false);
                 var tempFolder = ApplicationData.Current.TemporaryFolder;
                 var temp = await tempFolder.CreateFileAsync(
                     "localsend-upload-" + Guid.NewGuid().ToString("N") + ".part",
                     CreationCollisionOption.GenerateUniqueName);
                 var randomAccess = await temp.OpenAsync(FileAccessMode.ReadWrite);
                 var stream = randomAccess.AsStreamForWrite();
-                return new UwpUploadTarget(temp, destination, savedName, randomAccess, stream);
+                return new UwpUploadTarget(temp, destination, desiredName, savedName, randomAccess, stream);
+            }
+
+            private static async Task<string> PickUniqueNameAsync(StorageFolder folder, string desiredName)
+            {
+                var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (var attempt = 0; attempt < 10000; attempt++)
+                {
+                    var candidate = ProtocolHelpers.MakeUniqueFileName(desiredName, taken);
+                    if (await folder.TryGetItemAsync(candidate) == null)
+                        return candidate;
+                    taken.Add(candidate);
+                }
+                throw new IOException("Unable to allocate a unique file name.");
             }
 
             private void CloseStreams()
@@ -892,8 +925,21 @@ namespace UniversalSend.Models
             public async Task CommitAsync(CancellationToken cancellationToken)
             {
                 CloseStreams();
-                await _tempFile.MoveAsync(_destinationFolder, SavedFileName, NameCollisionOption.FailIfExists);
-                _committed = true;
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        await _tempFile.MoveAsync(_destinationFolder, SavedFileName, NameCollisionOption.FailIfExists);
+                        _committed = true;
+                        return;
+                    }
+                    catch (Exception) when (attempt < 4)
+                    {
+                        if (await _destinationFolder.TryGetItemAsync(SavedFileName) == null)
+                            throw;
+                        SavedFileName = await PickUniqueNameAsync(_destinationFolder, _desiredName).ConfigureAwait(false);
+                    }
+                }
             }
 
             public async Task AbortAsync()

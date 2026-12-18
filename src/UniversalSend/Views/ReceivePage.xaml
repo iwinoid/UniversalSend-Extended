@@ -24,10 +24,10 @@
                     <Setter Property="Height" Value="40"/>
                 </Style>
             </StackPanel.Resources>
-            <Button Name="HistoryButton" Click="HistoryButton_Click" AutomationProperties.Name="接收历史" ToolTipService.ToolTip="接收历史">
+            <Button Name="HistoryButton" x:Uid="ReceivePage_HistoryButton" Click="HistoryButton_Click">
                 <FontIcon Glyph="&#xE81C;"/>
             </Button>
-            <Button Name="DeviceInfoButton" AutomationProperties.Name="设备信息" ToolTipService.ToolTip="设备信息">
+            <Button Name="DeviceInfoButton" x:Uid="ReceivePage_DeviceInfoButton">
                 <FontIcon Glyph="&#xF167;"/>
                 <Button.Flyout>
                     <Flyout>
@@ -43,8 +43,8 @@
         <TextBlock Margin="24,0,24,0" Grid.Row="2" TextAlignment="Center" TextWrapping="WrapWholeWords" Name="HashtagTextBlock" Text="" Style="{ThemeResource TitleTextBlockStyle}"/>
 
         <StackPanel Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="快速保存" HorizontalAlignment="Center" Margin="8"/>
-            <controls:QuickSaveOptionsControl x:Name="QuickSaveOptionsControl" ToolTipService.ToolTip="关：每次确认；收藏夹：仅自动接受收藏设备；开：自动接受所有文件"/>
+            <TextBlock x:Uid="ReceivePage_QuickSaveLabel" HorizontalAlignment="Center" Margin="8"/>
+            <controls:QuickSaveOptionsControl x:Name="QuickSaveOptionsControl" x:Uid="ReceivePage_QuickSaveOptions"/>
         </StackPanel>
     </Grid>
 </Page>

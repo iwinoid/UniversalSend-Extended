@@ -1,6 +1,8 @@
 using System;
 using System.ComponentModel;
 using System.Reflection;
+using UniversalSend.Models.Tasks;
+using Windows.ApplicationModel.Resources;
 using Windows.UI.Xaml.Data;
 
 namespace UniversalSend.Models
@@ -12,6 +14,16 @@ namespace UniversalSend.Models
             var enumValue = value as Enum;
             if (enumValue != null)
             {
+                if (value is SendTask.SendTaskStates || value is ReceiveTask.ReceiveTaskStates)
+                {
+                    try
+                    {
+                        var localized = ResourceLoader.GetForViewIndependentUse().GetString("TaskState_" + enumValue);
+                        if (!string.IsNullOrEmpty(localized))
+                            return localized;
+                    }
+                    catch { }
+                }
                 var members = value.GetType().GetMember(enumValue.ToString());
                 if (members != null && members.Length > 0)
                 {

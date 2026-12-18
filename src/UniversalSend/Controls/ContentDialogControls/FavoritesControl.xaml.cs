@@ -56,16 +56,20 @@ namespace UniversalSend.Controls.ContentDialogControls
             Device device = null;
             try
             {
-                device = await DeviceManager.FindDeviceByIPAsync(item.IPAddr, port);
+                device = await DeviceManager.FindDeviceByIPAsync(item.IPAddr, port, item.Fingerprint);
             }
             finally
             {
                 FindDeviceProgressBar.Visibility = Visibility.Collapsed;
             }
+            if (device != null && string.IsNullOrEmpty(item.Fingerprint) &&
+                !string.IsNullOrEmpty(device.Fingerprint))
+                FavoriteManager.RememberFingerprint(item, device.Fingerprint);
             if (device == null)
             {
                 MessageTextBlock.Visibility = Visibility.Visible;
-                MessageTextBlock.Text = $"未能找到设备：{item.DeviceName}({item.IPAddr})";
+                MessageTextBlock.Text = string.Format(
+                    LocalizeManager.GetLocalizedString("FavoritesControl_DeviceNotFound"), item.DeviceName, item.IPAddr);
             }
             else
             {

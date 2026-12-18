@@ -169,6 +169,38 @@ public class ReceiveSessionTests
     }
 
     [Fact]
+    public void Pin_precheck_works_before_a_body_is_parsed_and_counts_failed_attempts()
+    {
+        var manager = new ReceiveSessionManager(pin: "123456");
+
+        Assert.Equal(401, manager.CheckPinBeforeBody(Peer, null).StatusCode);
+        Assert.Equal(401, manager.CheckPinBeforeBody(Peer, "bad").StatusCode);
+        Assert.Equal(401, manager.CheckPinBeforeBody(Peer, "bad").StatusCode);
+        Assert.Equal(401, manager.CheckPinBeforeBody(Peer, "bad").StatusCode);
+        Assert.Equal(429, manager.CheckPinBeforeBody(Peer, "123456").StatusCode);
+        Assert.Null(manager.CheckPinBeforeBody(OtherPeer, "123456"));
+        Assert.Equal(400, manager.CheckPinBeforeBody("", "123456").StatusCode);
+    }
+
+    [Fact]
+    public void Pin_attempt_cache_is_bounded_to_two_hundred_peers()
+    {
+        var manager = new ReceiveSessionManager(pin: "123456");
+        var oldest = "10.0.0.1";
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(401, manager.CheckPinBeforeBody(oldest, "bad").StatusCode);
+        Assert.Equal(429, manager.CheckPinBeforeBody(oldest, "123456").StatusCode);
+
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(401, manager.CheckPinBeforeBody("10.0.0.2", "bad").StatusCode);
+        for (var host = 3; host <= 200; host++)
+            Assert.Equal(401, manager.CheckPinBeforeBody("10.0.0." + host, "bad").StatusCode);
+        Assert.Equal(401, manager.CheckPinBeforeBody("10.0.1.1", "bad").StatusCode);
+        Assert.Null(manager.CheckPinBeforeBody(oldest, "123456"));
+        Assert.Equal(429, manager.CheckPinBeforeBody("10.0.0.2", "123456").StatusCode);
+    }
+
+    [Fact]
     public void Reserve_upload_checks_parameters_session_file_token_and_source_ip()
     {
         var manager = new ReceiveSessionManager();

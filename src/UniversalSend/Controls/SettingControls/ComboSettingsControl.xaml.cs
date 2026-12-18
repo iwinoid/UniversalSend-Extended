@@ -42,7 +42,7 @@ namespace UniversalSend.Controls.SettingControls
                 MainComboBox.SelectedIndex = items.FindIndex(item => item.Name == setting);
             else
             {
-                MainComboBox.PlaceholderText = "不可用";
+                MainComboBox.PlaceholderText = LocalizeManager.GetLocalizedString("Common_Unavailable");
                 MainComboBox.IsEnabled = false;
             }
             _loading = false;

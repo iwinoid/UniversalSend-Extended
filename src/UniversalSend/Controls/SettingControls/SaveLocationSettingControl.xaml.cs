@@ -23,7 +23,9 @@ namespace UniversalSend.Controls.SettingControls
         private async Task RefreshAsync()
         {
             var folder = await StorageHelper.GetReceiveStorageFolderAsync();
-            PathTextBlock.Text = folder != null ? "路径：" + folder.Path : "请重新选择文件夹！";
+            PathTextBlock.Text = folder != null
+                ? LocalizeManager.GetLocalizedString("SaveLocationSettingControl_PathPrefix") + folder.Path
+                : LocalizeManager.GetLocalizedString("SaveLocationSettingControl_ChooseFolderAgain");
         }
 
         private async void MainButton_Click(object sender, RoutedEventArgs e)
@@ -43,7 +45,7 @@ namespace UniversalSend.Controls.SettingControls
                 return;
             var folderToken = StorageApplicationPermissions.FutureAccessList.Add(folder);
             Settings.SetSetting(Settings.Receive_SaveToFolder, folderToken);
-            PathTextBlock.Text = "路径：" + folder.Path;
+            PathTextBlock.Text = LocalizeManager.GetLocalizedString("SaveLocationSettingControl_PathPrefix") + folder.Path;
         }
     }
 }

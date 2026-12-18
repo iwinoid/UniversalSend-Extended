@@ -14,22 +14,22 @@
             <RowDefinition Height="auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
-        <TextBlock Text="设置" Style="{ThemeResource TitleTextBlockStyle}" Name="PageHeader"/>
+        <TextBlock x:Uid="SettingsPage_Title" Style="{ThemeResource TitleTextBlockStyle}" Name="PageHeader"/>
         <ScrollViewer Grid.Row="1">
             <StackPanel Name="RootStackPanel">
-                <TextBlock Text="接收" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock x:Uid="SettingsPage_ReceiveSectionHeader" Style="{ThemeResource SubtitleTextBlockStyle}"/>
                 <StackPanel Name="ReceiveSettingsStackPanel">
                     
                 </StackPanel>
-                <TextBlock Text="网络" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock x:Uid="SettingsPage_NetworkSectionHeader" Style="{ThemeResource SubtitleTextBlockStyle}"/>
                 <StackPanel Name="NetworkSettingsStackPanel">
                     
                 </StackPanel>
-                <TextBlock Text="实验" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock x:Uid="SettingsPage_LabSectionHeader" Style="{ThemeResource SubtitleTextBlockStyle}"/>
                 <StackPanel Name="LabSettingsStackPanel">
                     
                 </StackPanel>
-                <TextBlock Text="关于" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock x:Uid="SettingsPage_AboutSectionHeader" Style="{ThemeResource SubtitleTextBlockStyle}"/>
 
                 <settingcontrols:AboutControl/>
             </StackPanel>

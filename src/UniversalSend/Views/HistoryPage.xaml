@@ -19,14 +19,14 @@
             <RowDefinition/>
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" Height="54">
-            <TextBlock Text="接收历史" Margin="12,0,0,0" VerticalAlignment="Center" Style="{ThemeResource TitleTextBlockStyle}"/>
+            <TextBlock x:Uid="HistoryPage_Title" Margin="12,0,0,0" VerticalAlignment="Center" Style="{ThemeResource TitleTextBlockStyle}"/>
         </StackPanel>
         <CommandBar Grid.Row="1">
             <CommandBar.Content>
                 <CommandBar DefaultLabelPosition="Right">
                     <CommandBar.PrimaryCommands>
-                        <AppBarButton Name="LaunchFolderButton" Icon="OpenLocal" Label="打开文件夹" Click="LaunchFolderButton_Click"/>
-                        <AppBarButton Name="ClearHistoryButton" Icon="Delete" Label="清空历史记录" Click="ClearHistoryButton_Click"/>
+                        <AppBarButton Name="LaunchFolderButton" Icon="OpenLocal" x:Uid="HistoryPage_OpenFolderButton" Click="LaunchFolderButton_Click"/>
+                        <AppBarButton Name="ClearHistoryButton" Icon="Delete" x:Uid="HistoryPage_DeleteHistoryButton" Click="ClearHistoryButton_Click"/>
                     </CommandBar.PrimaryCommands>
                 </CommandBar>
             </CommandBar.Content>
@@ -52,9 +52,9 @@
             </ListView.ItemTemplate>
             <ListView.ContextFlyout>
                 <MenuFlyout x:Name="ListViewMenuFlyout">
-                    <MenuFlyoutItem Text="打开文件" Name="MenuFlyout_OpenFile" Click="MenuFlyout_OpenFile_Click"/>
-                    <MenuFlyoutItem Text="打开文件位置" x:Name="MenuFlyout_OpenFilePath" Click="MenuFlyout_OpenFilePath_Click"/>
-                    <MenuFlyoutItem Text="从记录中删除" Name="MenuFlyout_Delete" Click="MenuFlyout_Delete_Click"/>
+                    <MenuFlyoutItem x:Uid="HistoryPage_OpenFileMenuItem" Name="MenuFlyout_OpenFile" Click="MenuFlyout_OpenFile_Click"/>
+                    <MenuFlyoutItem x:Uid="HistoryPage_ShowInFolderMenuItem" x:Name="MenuFlyout_OpenFilePath" Click="MenuFlyout_OpenFilePath_Click"/>
+                    <MenuFlyoutItem x:Uid="HistoryPage_DeleteFromHistoryMenuItem" Name="MenuFlyout_Delete" Click="MenuFlyout_Delete_Click"/>
                 </MenuFlyout>
             </ListView.ContextFlyout>
         </ListView>

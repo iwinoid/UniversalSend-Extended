@@ -1,0 +1,678 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="RootPage15063_ReceivePageItem.Label" xml:space="preserve">
+    <value>Receive</value>
+  </data>
+  <data name="RootPage15063_SendPageItem.Label" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="RootPage15063_SettingPageItem.Label" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="RootPage_ReceivePageItem.Content" xml:space="preserve">
+    <value>Receive</value>
+  </data>
+  <data name="RootPage_SendPageItem.Content" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="SendPage_AddSendTaskButton.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SendPage_AddSendTaskTextBlock.Text" xml:space="preserve">
+    <value>Add files</value>
+  </data>
+  <data name="SendPage_FileCount" xml:space="preserve">
+    <value>Files: </value>
+  </data>
+  <data name="SendPage_FileSize" xml:space="preserve">
+    <value>Size: </value>
+  </data>
+  <data name="SendPage_NearbyDevices_TextBlock.Text" xml:space="preserve">
+    <value>Nearby devices</value>
+  </data>
+  <data name="SendPage_SelectTextBlock.Text" xml:space="preserve">
+    <value>Selection</value>
+  </data>
+  <data name="SettingsPage_Lab_UseInternalExplorer" xml:space="preserve">
+    <value>Use built-in file manager</value>
+  </data>
+  <data name="SettingsPage_Network_DeviceType_Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="SettingsPage_Network_DeviceType_Headless" xml:space="preserve">
+    <value>Headless</value>
+  </data>
+  <data name="SettingsPage_Network_DeviceType_Mobile" xml:space="preserve">
+    <value>Mobile</value>
+  </data>
+  <data name="SettingsPage_Network_DeviceType_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="SettingsPage_Network_DeviceType_Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="SettingsPage_Receive_SaveToFolder_Header" xml:space="preserve">
+    <value>Save to folder</value>
+  </data>
+  <data name="Settings_Network_DeviceModel" xml:space="preserve">
+    <value>Device model</value>
+  </data>
+  <data name="Settings_Network_DeviceName" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="Settings_Network_DeviceType" xml:space="preserve">
+    <value>Device type</value>
+  </data>
+  <data name="Settings_Network_Encryption" xml:space="preserve">
+    <value>Encrypted transfer (HTTPS)</value>
+  </data>
+  <data name="Settings_Network_Port" xml:space="preserve">
+    <value>Port (takes effect after server restart)</value>
+  </data>
+  <data name="Settings_Network_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Share_NoContent" xml:space="preserve">
+    <value>Nothing to share.</value>
+  </data>
+  <data name="Share_ReadError" xml:space="preserve">
+    <value>Couldn't read the shared content.</value>
+  </data>
+  <data name="Share_TransferIncomplete" xml:space="preserve">
+    <value>The share did not complete.</value>
+  </data>
+  <data name="TaskState_Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="TaskState_Sending" xml:space="preserve">
+    <value>Sending</value>
+  </data>
+  <data name="TaskState_Receiving" xml:space="preserve">
+    <value>Receiving</value>
+  </data>
+  <data name="TaskState_Canceled" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="TaskState_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="TaskState_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Common_CancelButton.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_ConfirmButton.Content" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Common_CloseButton.Content" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Common_SaveButton.Content" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Common_DeleteButton.Content" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Common_AddButton.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Common_CancelLabel.Text" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_DoneLabel.Text" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Common_UnknownDevice" xml:space="preserve">
+    <value>Unknown device</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="CreateNewFolderControl_Title.Text" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="CreateNewFolderControl_Description.Text" xml:space="preserve">
+    <value>Enter a name for this folder.</value>
+  </data>
+  <data name="CreateTextSendTaskControl_Title.Text" xml:space="preserve">
+    <value>Enter text</value>
+  </data>
+  <data name="EditFavoriteItemControl_EditTitle" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="EditFavoriteItemControl_AddTitle" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="EditFavoriteItemControl_DeviceNameLabel.Text" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="EditFavoriteItemControl_IPAddressLabel.Text" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="EditFavoriteItemControl_PortLabel.Text" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="FavoritesControl_Title.Text" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="FavoritesControl_EditFavoriteButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Edit favorite</value>
+  </data>
+  <data name="FavoritesControl_EditFavoriteButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Edit favorite</value>
+  </data>
+  <data name="FavoritesControl_EditFavoriteButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit favorite</value>
+  </data>
+  <data name="FavoritesControl_EditFavoriteButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit favorite</value>
+  </data>
+  <data name="FavoritesControl_DeviceNotFound" xml:space="preserve">
+    <value>Couldn't find the device: {0} ({1})</value>
+  </data>
+  <data name="ManualSendControl_Title.Text" xml:space="preserve">
+    <value>Manual sending</value>
+  </data>
+  <data name="ManualSendControl_HashTagPivot.Header" xml:space="preserve">
+    <value>Hashtag</value>
+  </data>
+  <data name="ManualSendControl_HashTagTextBox.PlaceholderText" xml:space="preserve">
+    <value>Hashtag</value>
+  </data>
+  <data name="ManualSendControl_IPAddressPivot.Header" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="ManualSendControl_IPAddressTextBox.PlaceholderText" xml:space="preserve">
+    <value>IP Address</value>
+  </data>
+  <data name="PickReceiveFolderControl_Description.Text" xml:space="preserve">
+    <value>Before you start using UniversalSend,&#x0A;click the button below to select a folder for saving received files.</value>
+  </data>
+  <data name="PickReceiveFolderControl_SelectFolderButton.Content" xml:space="preserve">
+    <value>Select folder</value>
+  </data>
+  <data name="RenameStorageItemControl_Title.Text" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="StorageItemPropertiesControl_Location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="StorageItemPropertiesControl_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="StorageItemPropertiesControl_CreatedAt" xml:space="preserve">
+    <value>Created</value>
+  </data>
+  <data name="StorageItemPropertiesControl_ModifiedAt" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="AboutControl_OriginalProjectLink.Content" xml:space="preserve">
+    <value>Original project (GitHub)</value>
+  </data>
+  <data name="AboutControl_ReferencesHeading.Text" xml:space="preserve">
+    <value>References</value>
+  </data>
+  <data name="AboutControl_ProtocolLabel.Text" xml:space="preserve">
+    <value>Transfer protocol</value>
+  </data>
+  <data name="AboutControl_ProtocolImplementationLabel.Text" xml:space="preserve">
+    <value>Protocol implementation</value>
+  </data>
+  <data name="AboutControl_ProtocolImplementationValue.Text" xml:space="preserve">
+    <value>Local v2.2 core (no restup dependency)</value>
+  </data>
+  <data name="AboutControl_OfficialReferenceLabel.Text" xml:space="preserve">
+    <value>Official reference</value>
+  </data>
+  <data name="SaveLocationSettingControl_ChangeFolderButton.Content" xml:space="preserve">
+    <value>Change folder</value>
+  </data>
+  <data name="SaveLocationSettingControl_PathPrefix" xml:space="preserve">
+    <value>Path: </value>
+  </data>
+  <data name="SaveLocationSettingControl_ChooseFolderAgain" xml:space="preserve">
+    <value>Please choose a folder again.</value>
+  </data>
+  <data name="ServerManageControl_RestartButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Restart server</value>
+  </data>
+  <data name="ServerManageControl_RestartButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Restart server</value>
+  </data>
+  <data name="ServerManageControl_RestartButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Restart server</value>
+  </data>
+  <data name="ServerManageControl_RestartButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Restart server</value>
+  </data>
+  <data name="ServerManageControl_StopButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Stop server</value>
+  </data>
+  <data name="ServerManageControl_StopButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Stop server</value>
+  </data>
+  <data name="ServerManageControl_StopButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Stop server</value>
+  </data>
+  <data name="ServerManageControl_StopButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Stop server</value>
+  </data>
+  <data name="DeviceInfoControl_AliasLabel.Text" xml:space="preserve">
+    <value>Device name:</value>
+  </data>
+  <data name="DeviceInfoControl_IPLabel.Text" xml:space="preserve">
+    <value>IP:</value>
+  </data>
+  <data name="DeviceInfoControl_PortLabel.Text" xml:space="preserve">
+    <value>Port:</value>
+  </data>
+  <data name="QuickSaveOptionsControl_OffButton.Content" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="QuickSaveOptionsControl_FavoritesButton.Content" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="QuickSaveOptionsControl_OnButton.Content" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="ConfirmReceiptPage_Title.Text" xml:space="preserve">
+    <value>Incoming transfer request</value>
+  </data>
+  <data name="ConfirmReceiptPage_DeclineButton.Text" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="ConfirmReceiptPage_AcceptSelectedButton.Text" xml:space="preserve">
+    <value>Accept selected</value>
+  </data>
+  <data name="ConfirmReceiptPage_RequestExpired" xml:space="preserve">
+    <value>The transfer request has expired.</value>
+  </data>
+  <data name="ConfirmReceiptPage_WantsToSendFiles" xml:space="preserve">
+    <value>Wants to send {0} files</value>
+  </data>
+  <data name="ConfirmReceiptPage_SenderWantsToSendFiles" xml:space="preserve">
+    <value>{0} · Wants to send {1} files</value>
+  </data>
+  <data name="ConfirmReceiptPage_SelectionHint" xml:space="preserve">
+    <value>Please select at least one file, or click "Decline".</value>
+  </data>
+  <data name="ExplorerPage_BackButton.Label" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="ExplorerPage_RefreshButton.Label" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ExplorerPage_HomeButton.Label" xml:space="preserve">
+    <value>Go to root folder</value>
+  </data>
+  <data name="ExplorerPage_CreateFolderButton.Label" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="ExplorerPage_ViewModeButton.Label" xml:space="preserve">
+    <value>Grid view</value>
+  </data>
+  <data name="ExplorerPage_EmptyFolderText.Text" xml:space="preserve">
+    <value>This folder is empty.</value>
+  </data>
+  <data name="ExplorerPage_OpenMenuItem.Text" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ExplorerPage_CutMenuItem.Text" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="ExplorerPage_CopyMenuItem.Text" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="ExplorerPage_PasteMenuItem.Text" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="ExplorerPage_CopyFilePathMenuItem.Text" xml:space="preserve">
+    <value>Copy full path</value>
+  </data>
+  <data name="ExplorerPage_DeletePermanentlyMenuItem.Text" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
+  <data name="ExplorerPage_RenameMenuItem.Text" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="ExplorerPage_PropertiesMenuItem.Text" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="ExplorerPage_GridViewLabel" xml:space="preserve">
+    <value>Grid view</value>
+  </data>
+  <data name="ExplorerPage_ListViewLabel" xml:space="preserve">
+    <value>List view</value>
+  </data>
+  <data name="ExplorerPage_RootFolder" xml:space="preserve">
+    <value>Root</value>
+  </data>
+  <data name="ExplorerPage_OpenFileLocation" xml:space="preserve">
+    <value>Open file location</value>
+  </data>
+  <data name="ExplorerPage_OpenFolderLocation" xml:space="preserve">
+    <value>Open folder location</value>
+  </data>
+  <data name="ExplorerPage_DeleteConfirmTitle" xml:space="preserve">
+    <value>Are you sure you want to delete "{0}"?</value>
+  </data>
+  <data name="FileReceivingPage_PageHeader.Text" xml:space="preserve">
+    <value>Receiving files…</value>
+  </data>
+  <data name="FileReceivingPage_TotalProgress.Text" xml:space="preserve">
+    <value>Total progress</value>
+  </data>
+  <data name="FileReceivingPage_WaitingForFiles" xml:space="preserve">
+    <value>Waiting for files…</value>
+  </data>
+  <data name="FileReceivingPage_ReceivingFiles" xml:space="preserve">
+    <value>Receiving files…</value>
+  </data>
+  <data name="FileReceivingPage_ReceiveComplete" xml:space="preserve">
+    <value>Receiving complete</value>
+  </data>
+  <data name="FileReceivingPage_TransferCanceled" xml:space="preserve">
+    <value>Transfer canceled</value>
+  </data>
+  <data name="FileReceivingPage_SomeFilesFailed" xml:space="preserve">
+    <value>Some files could not be received</value>
+  </data>
+  <data name="FileReceivingPage_ReceiveFailed" xml:space="preserve">
+    <value>Receiving failed</value>
+  </data>
+  <data name="FileReceivingPage_CompletedCount" xml:space="preserve">
+    <value>Completed {0}/{1}</value>
+  </data>
+  <data name="FileReceivingPage_AllDone" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="FileReceivingPage_Canceled" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="FileReceivingPage_SuccessFailureCount" xml:space="preserve">
+    <value>Succeeded {0}/{1}, failed or canceled {2}/{3}</value>
+  </data>
+  <data name="FileSendingPage_PrepareLabel.Text" xml:space="preserve">
+    <value>Waiting for response…</value>
+  </data>
+  <data name="FileSendingPage_PageHeader.Text" xml:space="preserve">
+    <value>Sending files…</value>
+  </data>
+  <data name="FileSendingPage_TotalProgress.Text" xml:space="preserve">
+    <value>Total progress</value>
+  </data>
+  <data name="FileSendingPage_MissingTargetDevice" xml:space="preserve">
+    <value>Missing target device information.</value>
+  </data>
+  <data name="FileSendingPage_NoFilesAccepted" xml:space="preserve">
+    <value>The recipient did not accept any files.</value>
+  </data>
+  <data name="FileSendingPage_TooManyPinAttempts" xml:space="preserve">
+    <value>Too many PIN attempts. Please try again later.</value>
+  </data>
+  <data name="FileSendingPage_SendCanceled" xml:space="preserve">
+    <value>Sending canceled.</value>
+  </data>
+  <data name="FileSendingPage_RequestRejected" xml:space="preserve">
+    <value>The recipient has rejected the request.</value>
+  </data>
+  <data name="FileSendingPage_RecipientBusy" xml:space="preserve">
+    <value>The recipient is busy with another request.</value>
+  </data>
+  <data name="FileSendingPage_StartFailed" xml:space="preserve">
+    <value>Couldn't start the transfer: {0}</value>
+  </data>
+  <data name="FileSendingPage_ConnectFailed" xml:space="preserve">
+    <value>Couldn't connect to the recipient: {0}</value>
+  </data>
+  <data name="FileSendingPage_PinPlaceholder" xml:space="preserve">
+    <value>6-digit PIN</value>
+  </data>
+  <data name="FileSendingPage_PinHint" xml:space="preserve">
+    <value>The PIN is only used for this transfer and is not saved.</value>
+  </data>
+  <data name="FileSendingPage_PinRequiredTitle" xml:space="preserve">
+    <value>The recipient requires a PIN</value>
+  </data>
+  <data name="FileSendingPage_IncorrectPinTitle" xml:space="preserve">
+    <value>Incorrect PIN. Please try again.</value>
+  </data>
+  <data name="FileSendingPage_ContinueSending" xml:space="preserve">
+    <value>Continue sending</value>
+  </data>
+  <data name="FileSendingPage_SendingFiles" xml:space="preserve">
+    <value>Sending files…</value>
+  </data>
+  <data name="FileSendingPage_SendComplete" xml:space="preserve">
+    <value>Sending complete</value>
+  </data>
+  <data name="FileSendingPage_TransferCanceled" xml:space="preserve">
+    <value>Transfer canceled</value>
+  </data>
+  <data name="FileSendingPage_SomeFilesFailed" xml:space="preserve">
+    <value>Some files couldn't be sent</value>
+  </data>
+  <data name="FileSendingPage_SendFailed" xml:space="preserve">
+    <value>Sending failed</value>
+  </data>
+  <data name="FileSendingPage_CompletedCount" xml:space="preserve">
+    <value>Completed {0}/{1}</value>
+  </data>
+  <data name="FileSendingPage_AllDone" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="FileSendingPage_Canceled" xml:space="preserve">
+    <value>Canceled</value>
+  </data>
+  <data name="FileSendingPage_SuccessFailureCount" xml:space="preserve">
+    <value>Succeeded {0}/{1}, failed or canceled {2}/{3}</value>
+  </data>
+  <data name="FileSendingPage_SuccessWithError" xml:space="preserve">
+    <value>Succeeded {0}/{1}: {2}</value>
+  </data>
+  <data name="HistoryPage_Title.Text" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="HistoryPage_OpenFolderButton.Label" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="HistoryPage_DeleteHistoryButton.Label" xml:space="preserve">
+    <value>Delete history</value>
+  </data>
+  <data name="HistoryPage_OpenFileMenuItem.Text" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="HistoryPage_ShowInFolderMenuItem.Text" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="HistoryPage_DeleteFromHistoryMenuItem.Text" xml:space="preserve">
+    <value>Delete from history</value>
+  </data>
+  <data name="ReceivedTextPage_MessageLabel.Text" xml:space="preserve">
+    <value>sent you a message:</value>
+  </data>
+  <data name="ReceivedTextPage_CopyButton.Content" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="ReceivePage_HistoryButton.AutomationProperties.Name" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="ReceivePage_HistoryButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="ReceivePage_HistoryButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="ReceivePage_HistoryButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="ReceivePage_DeviceInfoButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Device info</value>
+  </data>
+  <data name="ReceivePage_DeviceInfoButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Device info</value>
+  </data>
+  <data name="ReceivePage_DeviceInfoButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Device info</value>
+  </data>
+  <data name="ReceivePage_DeviceInfoButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Device info</value>
+  </data>
+  <data name="ReceivePage_QuickSaveLabel.Text" xml:space="preserve">
+    <value>Quick Save</value>
+  </data>
+  <data name="ReceivePage_QuickSaveOptions.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Off: ask each time; Favorites: only auto-accept from favorite devices; On: automatically accept all files.</value>
+  </data>
+  <data name="ReceivePage_QuickSaveOptions.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Off: ask each time; Favorites: only auto-accept from favorite devices; On: automatically accept all files.</value>
+  </data>
+  <data name="SendPage_ClearSendListButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Clear send list</value>
+  </data>
+  <data name="SendPage_ClearSendListButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Clear send list</value>
+  </data>
+  <data name="SendPage_ClearSendListButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Clear send list</value>
+  </data>
+  <data name="SendPage_ClearSendListButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Clear send list</value>
+  </data>
+  <data name="SendPage_FileCountLabel.Text" xml:space="preserve">
+    <value>Files: </value>
+  </data>
+  <data name="SendPage_FileSizeLabel.Text" xml:space="preserve">
+    <value>Size: </value>
+  </data>
+  <data name="SendPage_SearchDevicesButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Search devices</value>
+  </data>
+  <data name="SendPage_SearchDevicesButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Search devices</value>
+  </data>
+  <data name="SendPage_SearchDevicesButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Search devices</value>
+  </data>
+  <data name="SendPage_SearchDevicesButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Search devices</value>
+  </data>
+  <data name="SendPage_ManualSendButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Manual sending</value>
+  </data>
+  <data name="SendPage_ManualSendButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Manual sending</value>
+  </data>
+  <data name="SendPage_ManualSendButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Manual sending</value>
+  </data>
+  <data name="SendPage_ManualSendButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Manual sending</value>
+  </data>
+  <data name="SendPage_FavoritesButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="SendPage_FavoritesButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="SendPage_FavoritesButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="SendPage_FavoritesButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="SendPage_FavoriteDeviceButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="SendPage_FavoriteDeviceButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="SendPage_FavoriteDeviceButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="SendPage_FavoriteDeviceButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="SendPage_PickerText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="SendPage_PickerFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="SendPage_PickerFolder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="SendPage_ManualSendInvalidIp" xml:space="preserve">
+    <value>Error: Please enter a valid IP address.</value>
+  </data>
+  <data name="SendPage_ManualSendDeviceNotFound" xml:space="preserve">
+    <value>Error: No LocalSend device found at {0} (default port {1}).</value>
+  </data>
+  <data name="SendPage_ManualSendInvalidTag" xml:space="preserve">
+    <value>Error: Please enter a tag number from 1 to 254.</value>
+  </data>
+  <data name="SendPage_ManualSendSearchingForTag" xml:space="preserve">
+    <value>Searching for a host with this tag…</value>
+  </data>
+  <data name="SendPage_ManualSendTagNotFound" xml:space="preserve">
+    <value>Error: No host found for tag #{0}.</value>
+  </data>
+  <data name="SendPage_ManualSendLookupFailed" xml:space="preserve">
+    <value>Search failed: {0}</value>
+  </data>
+  <data name="SettingsPage_Title.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsPage_ReceiveSectionHeader.Text" xml:space="preserve">
+    <value>Receive</value>
+  </data>
+  <data name="SettingsPage_NetworkSectionHeader.Text" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="SettingsPage_LabSectionHeader.Text" xml:space="preserve">
+    <value>Experimental</value>
+  </data>
+  <data name="SettingsPage_AboutSectionHeader.Text" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="MessageDialogManager_NoFilesSelectedTitle" xml:space="preserve">
+    <value>No files selected</value>
+  </data>
+  <data name="MessageDialogManager_NoFilesSelectedMessage" xml:space="preserve">
+    <value>Please select at least one file.</value>
+  </data>
+  <data name="MessageDialogManager_FileNotFoundTitle" xml:space="preserve">
+    <value>File not found</value>
+  </data>
+  <data name="MessageDialogManager_FileMissingMessage" xml:space="preserve">
+    <value>The file may have been moved, renamed, or deleted.</value>
+  </data>
+  <data name="MessageDialogManager_UnsupportedOperationTitle" xml:space="preserve">
+    <value>Unsupported operation</value>
+  </data>
+  <data name="MessageDialogManager_FolderPasteUnsupportedMessage" xml:space="preserve">
+    <value>Cutting and copying folders is not supported yet.</value>
+  </data>
+</root>

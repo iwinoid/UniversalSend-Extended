@@ -19,13 +19,15 @@ namespace UniversalSend
     public sealed partial class MainPage : Page
     {
         private bool _normalLaunch = true;
+        private bool _navigated;
+        private Task<List<SendTask>> _shareTask;
 
         public MainPage()
         {
             InitializeComponent();
         }
 
-        protected override async void OnNavigatedTo(NavigationEventArgs e)
+        protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
             var shareOperation = e.Parameter as ShareOperation;
@@ -33,11 +35,7 @@ namespace UniversalSend
                 return;
 
             _normalLaunch = false;
-            var sendTasks = await ProcessShareActivatedAsync(shareOperation);
-            if (sendTasks.Count == 0)
-                return;
-            SendTaskManager.SendTasks.AddRange(sendTasks);
-            SendManager.SendCreatedEvent();
+            _shareTask = ProcessShareActivatedAsync(shareOperation);
         }
 
         private void Init()
@@ -59,31 +57,80 @@ namespace UniversalSend
                 Frame.Navigate(typeof(RootPage15063));
         }
 
-        private void Page_Loaded(object sender, RoutedEventArgs e)
+        private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
+            if (_navigated)
+                return;
+            _navigated = true;
             Init();
             if (_normalLaunch)
+            {
                 NavigateToRootPage();
-            else
-                Frame.Navigate(typeof(SendPage), "ShareActivated");
+                return;
+            }
+            List<SendTask> sendTasks = null;
+            try
+            {
+                if (_shareTask != null)
+                    sendTasks = await _shareTask;
+            }
+            catch { }
+            if (sendTasks == null || sendTasks.Count == 0)
+            {
+                NavigateToRootPage();
+                return;
+            }
+            SendTaskManager.SendTasks.Clear();
+            SendTaskManager.SendTasks.AddRange(sendTasks);
+            SendManager.SendCreatedEvent();
+            Frame.Navigate(typeof(SendPage), "ShareActivated");
         }
 
         private static async Task<List<SendTask>> ProcessShareActivatedAsync(ShareOperation shareOperation)
         {
             var sendTasks = new List<SendTask>();
+            ShareOperationSession.Begin(shareOperation);
             try
             {
                 var data = shareOperation.Data;
-                if (data.Contains(StandardDataFormats.Text))
+                if (data.Contains(StandardDataFormats.StorageItems))
                 {
-                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetTextAsync()));
+                    var items = await data.GetStorageItemsAsync();
+                    foreach (var item in items)
+                    {
+                        var file = item as StorageFile;
+                        if (file != null)
+                        {
+                            sendTasks.Add(await SendTaskManager.CreateSendTask(file));
+                            continue;
+                        }
+                        var folder = item as StorageFolder;
+                        if (folder != null)
+                        {
+                            foreach (var child in await StorageHelper.GetFilesInFolder(folder))
+                                sendTasks.Add(await SendTaskManager.CreateSendTask(child));
+                        }
+                    }
                 }
-                else if (data.Contains(StandardDataFormats.ApplicationLink))
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.Text))
+                {
+                    var text = await data.GetTextAsync();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        sendTasks.Add(SendTaskManager.CreateSendTask(text));
+                }
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.WebLink))
+                {
+                    var uri = await data.GetWebLinkAsync();
+                    if (uri != null)
+                        sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
+                }
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.ApplicationLink))
                 {
                     var uri = await data.GetApplicationLinkAsync();
-                    sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
+                    if (uri != null)
+                        sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
                 }
-                else if (data.Contains(StandardDataFormats.Bitmap))
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.Bitmap))
                 {
                     var bitmapReference = await data.GetBitmapAsync();
                     using (var bitmapStream = await bitmapReference.OpenReadAsync())
@@ -98,31 +145,28 @@ namespace UniversalSend
                         sendTasks.Add(await SendTaskManager.CreateSendTask(storageFile));
                     }
                 }
-                else if (data.Contains(StandardDataFormats.Html))
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.Html))
                 {
-                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetHtmlFormatAsync()));
+                    var html = await data.GetHtmlFormatAsync();
+                    if (!string.IsNullOrWhiteSpace(html))
+                        sendTasks.Add(SendTaskManager.CreateSendTask(html));
                 }
-                else if (data.Contains(StandardDataFormats.Rtf))
+                if (sendTasks.Count == 0 && data.Contains(StandardDataFormats.Rtf))
                 {
-                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetRtfAsync()));
+                    var rtf = await data.GetRtfAsync();
+                    if (!string.IsNullOrWhiteSpace(rtf))
+                        sendTasks.Add(SendTaskManager.CreateSendTask(rtf));
                 }
-                else if (data.Contains(StandardDataFormats.StorageItems))
-                {
-                    var items = await data.GetStorageItemsAsync();
-                    foreach (var file in items.OfType<StorageFile>())
-                        sendTasks.Add(await SendTaskManager.CreateSendTask(file));
-                }
-                else if (data.Contains(StandardDataFormats.WebLink))
-                {
-                    var uri = await data.GetWebLinkAsync();
-                    sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
-                }
-                shareOperation.ReportCompleted();
+                if (sendTasks.Count == 0)
+                    ShareOperationSession.Fail(LocalizeManager.GetLocalizedString("Share_NoContent"));
+                else
+                    ShareOperationSession.DataRetrieved();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("Share activation failed: " + ex);
-                try { shareOperation.ReportError("无法读取分享内容"); } catch { }
+                Debug.WriteLine("Share activation failed: " + ex.GetType().Name);
+                ShareOperationSession.Fail(LocalizeManager.GetLocalizedString("Share_ReadError"));
+                return new List<SendTask>();
             }
             return sendTasks;
         }

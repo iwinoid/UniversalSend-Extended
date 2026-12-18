@@ -6,7 +6,7 @@ namespace UniversalSend.Models
     {
         public static string GetLocalizedString(string uid)
         {
-            return ResourceLoader.GetForCurrentView().GetString(uid);
+            return ResourceLoader.GetForViewIndependentUse().GetString(uid);
         }
     }
 }

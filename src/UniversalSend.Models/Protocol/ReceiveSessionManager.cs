@@ -95,6 +95,7 @@ namespace UniversalSend.Models.Protocol
         private const int TokenBytes = 16;
         private const int MaxPinAttempts = 3;
         private const int MaxChecksumAttempts = 3;
+        private const int MaxTrackedPinPeers = 200;
 
         public enum UploadFileStatus
         {
@@ -128,11 +129,18 @@ namespace UniversalSend.Models.Protocol
             public Dictionary<string, ActiveFile> Files;
         }
 
+        private sealed class PinAttempt
+        {
+            public int Count;
+            public long LastFailure;
+        }
+
         private readonly object _gate = new object();
         private readonly string _pin;
         private readonly bool _verifyChecksums;
-        private readonly Dictionary<string, int> _pinAttempts =
-            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, PinAttempt> _pinAttempts =
+            new Dictionary<string, PinAttempt>(StringComparer.OrdinalIgnoreCase);
+        private long _pinFailureSequence;
         private PendingState _pending;
         private TaskCompletionSource<bool> _pendingCancelled;
         private ActiveState _active;
@@ -151,6 +159,16 @@ namespace UniversalSend.Models.Protocol
         public bool HasActiveUpload
         {
             get { lock (_gate) { return _active != null; } }
+        }
+
+        public PrepareUploadStartResult CheckPinBeforeBody(string peerIp, string pin)
+        {
+            if (string.IsNullOrEmpty(peerIp))
+                return PrepareUploadStartResult.Error(400, "Invalid peer address");
+            lock (_gate)
+            {
+                return CheckPinLocked(peerIp, pin);
+            }
         }
 
         public PrepareUploadStartResult TryBeginPrepare(string peerIp, string pin, PrepareUploadRequestDto request)
@@ -399,19 +417,46 @@ namespace UniversalSend.Models.Protocol
         {
             if (_pin == null)
                 return null;
-            int count;
-            _pinAttempts.TryGetValue(peerIp, out count);
-            if (count >= MaxPinAttempts)
+            PinAttempt attempt;
+            _pinAttempts.TryGetValue(peerIp, out attempt);
+            if (attempt != null && attempt.Count >= MaxPinAttempts)
                 return PrepareUploadStartResult.Error(429, "Too many requests");
             if (pin == null)
                 return PrepareUploadStartResult.Error(401, "PIN required");
             if (!FixedTimeEquals(_pin, pin))
             {
-                _pinAttempts[peerIp] = count + 1;
+                RememberPinFailureLocked(peerIp);
                 return PrepareUploadStartResult.Error(401, "Invalid PIN");
             }
             _pinAttempts.Remove(peerIp);
             return null;
+        }
+
+        private void RememberPinFailureLocked(string peerIp)
+        {
+            PinAttempt attempt;
+            if (!_pinAttempts.TryGetValue(peerIp, out attempt))
+            {
+                attempt = new PinAttempt();
+                _pinAttempts[peerIp] = attempt;
+            }
+            attempt.Count++;
+            attempt.LastFailure = ++_pinFailureSequence;
+            if (_pinAttempts.Count <= MaxTrackedPinPeers)
+                return;
+
+            string oldestKey = null;
+            long oldestSequence = long.MaxValue;
+            foreach (var pair in _pinAttempts)
+            {
+                if (pair.Value.LastFailure < oldestSequence)
+                {
+                    oldestSequence = pair.Value.LastFailure;
+                    oldestKey = pair.Key;
+                }
+            }
+            if (oldestKey != null)
+                _pinAttempts.Remove(oldestKey);
         }
 
         private bool TryGetReceivingFileLocked(UploadReservation reservation, out ActiveFile file)
