@@ -1,77 +1,69 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using UniversalSend.Models;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
-
-//https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
 namespace UniversalSend.Controls.SettingControls
 {
     public sealed partial class ComboSettingsControl : UserControl
     {
-        string Key { get; set; }
-        Dictionary<int,string> SelectionDisplayName { get; set; }//显示名称，与枚举中的常数对应
+        private readonly string _key;
+        private readonly Dictionary<int, string> _selectionDisplayName;
+        private readonly Type _enumType;
+        private bool _loading;
 
-        Type EnumType { get; set; }
-        public ComboSettingsControl(string key,Type enumType, Dictionary<int, string> selectionDisplayName)
+        public ComboSettingsControl(string key, Type enumType, Dictionary<int, string> selectionDisplayName)
         {
-            this.InitializeComponent();
-            this.Key = key;
-            this.SelectionDisplayName = selectionDisplayName;
-            this.EnumType = enumType;
+            InitializeComponent();
+            _key = key;
+            _enumType = enumType;
+            _selectionDisplayName = selectionDisplayName;
         }
 
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
-            string[] names = Enum.GetNames(EnumType);
-            Array valueArray = Enum.GetValues(EnumType);
-            List<SelectionItem> items = new List<SelectionItem>();
-            for (int i = 0; i < names.Length; i++)
+            _loading = true;
+            var names = Enum.GetNames(_enumType);
+            var values = Enum.GetValues(_enumType);
+            var items = new List<SelectionItem>();
+            for (var index = 0; index < names.Length; index++)
             {
+                var number = Convert.ToInt32(values.GetValue(index));
                 string displayName;
-                int num = Convert.ToInt32(valueArray.GetValue(i));
-                if (SelectionDisplayName.TryGetValue(num, out displayName))
-                    items.Add(new SelectionItem(num, displayName, names[i]));
-                else
-                    items.Add(new SelectionItem(num, names[i], names[i]));
-
+                if (!_selectionDisplayName.TryGetValue(number, out displayName))
+                    displayName = names[index];
+                items.Add(new SelectionItem(number, displayName, names[index]));
             }
             MainComboBox.ItemsSource = items;
-            string setting = Settings.GetSettingContentAsString(Key);
+
+            var setting = Settings.GetSettingContentAsString(_key);
             if (!string.IsNullOrEmpty(setting))
-            {
-                MainComboBox.SelectedIndex = items.FindIndex(x=>x.Name == setting);
-            }
+                MainComboBox.SelectedIndex = items.FindIndex(item => item.Name == setting);
             else
             {
                 MainComboBox.PlaceholderText = "不可用";
                 MainComboBox.IsEnabled = false;
             }
+            _loading = false;
         }
 
         private void MainComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            Settings.SetSetting(Key, Enum.GetName(EnumType, ((SelectionItem)MainComboBox.SelectedItem).ConstNumber));
+            if (_loading)
+                return;
+            var selected = MainComboBox.SelectedItem as SelectionItem;
+            if (selected != null)
+                Settings.SetSetting(_key, Enum.GetName(_enumType, selected.ConstNumber));
         }
 
-        class SelectionItem
+        private sealed class SelectionItem
         {
-            public SelectionItem(int constNumber, string displayName, string Name)
+            public SelectionItem(int constNumber, string displayName, string name)
             {
-                this.ConstNumber = constNumber;
-                this.DisplayName = displayName;
-                this.Name = Name;
+                ConstNumber = constNumber;
+                DisplayName = displayName;
+                Name = name;
             }
 
             public int ConstNumber { get; set; }
@@ -79,6 +71,4 @@ namespace UniversalSend.Controls.SettingControls
             public string Name { get; set; }
         }
     }
-
-    
 }

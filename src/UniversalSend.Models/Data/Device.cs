@@ -1,113 +1,160 @@
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
-using UniversalSend.Models.HttpData;
 using UniversalSend.Models.Protocol;
 
 namespace UniversalSend.Models.Data
 {
     public class Device
     {
-        public string Alias { get; set; } = "";//设备别名
-        public string HttpProtocol { get; set; } = "http";//协议
-        public string ProtocolVersion { get; set; } = "";//LocalSend协议版本 v1 | v2
-        public string DeviceModel { get; set; } = "";//设备品牌
-        public string DeviceType { get; set; } = "";//设备类型 mobile | desktop | web | headless | server
-        public string Fingerprint { get; set; } = "";//设备标识指纹
+        public string Alias { get; set; } = "";
+        public string HttpProtocol { get; set; } = "http";
+        public string ProtocolVersion { get; set; } = "";
+        public string DeviceModel { get; set; } = "";
+        public string DeviceType { get; set; } = "";
+        public string Fingerprint { get; set; } = "";
 
-        public string IP { get; set; } = "";//IP地址
-        public int Port { get; set; } = -1;//端口号
+        public string IP { get; set; } = "";
+        public int Port { get; set; } = -1;
     }
 
-    public class DeviceManager
+    public static class DeviceManager
     {
+        private static readonly object Gate = new object();
+        private static readonly List<Device> KnownDevices = new List<Device>();
+
         public static event EventHandler KnownDevicesChanged;
-        public static List<Device> KnownDevices { get; set; } = new List<Device>();
 
         public static void AddKnownDevices(Device device)
         {
-            if (KnownDevices.Find(x => x.Fingerprint == device.Fingerprint) != null || ProgramData.LocalDevice.Fingerprint == device.Fingerprint)
+            if (device == null || string.IsNullOrEmpty(device.Fingerprint))
                 return;
-            KnownDevices.Add(device);
-            KnownDevicesChanged?.Invoke(null,EventArgs.Empty);
-        }
-
-        public static async Task SearchKnownDevicesAsync(List<string>ipList)
-        {
-            var results = await Task.WhenAll(ipList.Select(SearchKnownDeviceAsync));
-            foreach (var device in results)
-                if (device != null)
-                    AddKnownDevices(device);
-        }
-        public static async Task SearchKnownDevicesAsync()
-        {
-            
-            List<string> localIPList = NetworkHelper.GetIPv4AddrList();
-            
-            var candidates = new List<string>();
-            for (int i = 0; i < localIPList.Count; i++)
+            var added = false;
+            lock (Gate)
             {
-                localIPList[i] = localIPList[i].Substring(0, localIPList[i].LastIndexOf(".") + 1);
-                for (int j = 1; j < 255; j++)
-                {
-                    candidates.Add(localIPList[i] + j);
-                }
+                added = AddLocked(device);
             }
-            await SearchKnownDevicesAsync(candidates);
+            if (added)
+                RaiseChanged();
         }
 
-        static async Task<Device> SearchKnownDeviceAsync(string ip)
+        public static List<Device> GetKnownDevicesSnapshot()
         {
-            return await FindDeviceByIPAsync(ip);
+            lock (Gate)
+            {
+                return new List<Device>(KnownDevices);
+            }
         }
 
         public static void ClearKnownDevices()
         {
-            KnownDevices.Clear();
+            var changed = false;
+            lock (Gate)
+            {
+                changed = KnownDevices.Count > 0;
+                KnownDevices.Clear();
+            }
+            if (changed)
+                RaiseChanged();
         }
 
-        public static async Task<Device> FindDeviceByIPAsync(string IP)
+        public static async Task SearchKnownDevicesAsync(List<string> ipList)
         {
+            if (ipList == null || ipList.Count == 0)
+                return;
+            var candidates = ipList.Where(ip => !string.IsNullOrWhiteSpace(ip))
+                .Distinct(StringComparer.Ordinal).ToList();
+            var results = await Task.WhenAll(candidates.Select(ip => FindDeviceByIPAsync(ip)));
+            var added = false;
+            lock (Gate)
+            {
+                foreach (var device in results)
+                {
+                    if (device != null && AddLocked(device))
+                        added = true;
+                }
+            }
+            if (added)
+                RaiseChanged();
+        }
+
+        public static async Task SearchKnownDevicesAsync()
+        {
+            var localAddresses = NetworkHelper.GetIPv4AddrList();
+            var localSet = new HashSet<string>(localAddresses, StringComparer.Ordinal);
+            var candidates = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var prefix in GetSubnetPrefixes(localAddresses))
+            {
+                for (var host = 1; host < 255; host++)
+                {
+                    var address = prefix + host;
+                    if (!localSet.Contains(address))
+                        candidates.Add(address);
+                }
+            }
+            await SearchKnownDevicesAsync(candidates.ToList());
+        }
+
+        public static async Task<Device> FindDeviceByIPAsync(string ip,
+            int port = ProtocolConstants.DefaultPort)
+        {
+            if (string.IsNullOrWhiteSpace(ip))
+                return null;
             try
             {
-                return await LocalSendRuntime.FindDeviceByAddressAsync(IP);
+                return await LocalSendRuntime.FindDeviceByAddressAsync(ip, port);
             }
             catch
             {
+                return null;
             }
-            return null;
         }
 
-        public static async Task<Device> FindDeviceByHashTagAsync(string HashTag)
+        public static async Task<Device> FindDeviceByHashTagAsync(string hashTag)
         {
-            List<string> localIPList = NetworkHelper.GetIPv4AddrList();
-            Device device = null;
-            for (int i=0;i<localIPList.Count;i++)
+            int lastOctet;
+            if (!int.TryParse(hashTag, out lastOctet) || lastOctet < 1 || lastOctet > 254)
+                return null;
+            var candidates = GetSubnetPrefixes(NetworkHelper.GetIPv4AddrList())
+                .Select(prefix => prefix + lastOctet).Distinct(StringComparer.Ordinal).ToList();
+            var results = await Task.WhenAll(candidates.Select(ip => FindDeviceByIPAsync(ip)));
+            return results.FirstOrDefault(device => device != null);
+        }
+
+        private static IEnumerable<string> GetSubnetPrefixes(IEnumerable<string> addresses)
+        {
+            return addresses.Select(address =>
             {
-                localIPList[i] = localIPList[i].Substring(0, localIPList[i].LastIndexOf(".")+1);
-                device = await FindDeviceByIPAsync(localIPList[i] + HashTag);
-                if (device != null)
-                        return device;
-            }
-            return null;
+                var dot = address.LastIndexOf('.');
+                return dot > 0 ? address.Substring(0, dot + 1) : null;
+            }).Where(prefix => prefix != null).Distinct(StringComparer.Ordinal);
         }
 
-        public static Device CreateDeviceFromInfoData(InfoData info)
+        private static bool AddLocked(Device device)
         {
-            return new Device { Alias = info.alias, DeviceModel = info.deviceModel, DeviceType = info.deviceType };
+            var localFingerprint = ProgramData.LocalDevice == null ? "" : ProgramData.LocalDevice.Fingerprint;
+            if (string.Equals(device.Fingerprint, localFingerprint, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (KnownDevices.Any(existing =>
+                    string.Equals(existing.Fingerprint, device.Fingerprint, StringComparison.OrdinalIgnoreCase)))
+                return false;
+            KnownDevices.Add(device);
+            return true;
+        }
+
+        private static void RaiseChanged()
+        {
+            try { KnownDevicesChanged?.Invoke(null, EventArgs.Empty); } catch { }
         }
 
         public enum DeviceType
         {
             mobile,
-            desktop, 
-            web, 
-            headless, 
-            server
+            desktop,
+            web,
+            headless,
+            server,
         }
     }
 }

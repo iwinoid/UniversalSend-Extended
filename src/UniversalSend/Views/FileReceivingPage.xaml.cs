@@ -89,7 +89,7 @@ namespace UniversalSend.Views
             LocalSendRuntime.CancelIncomingUpload();
             foreach (var task in ReceiveTaskManager.ReceivingTasks)
             {
-                if (task.TaskState == ReceiveTask.ReceiveTaskStates.Wating ||
+                if (task.TaskState == ReceiveTask.ReceiveTaskStates.Waiting ||
                     task.TaskState == ReceiveTask.ReceiveTaskStates.Receiving)
                 {
                     task.TaskState = ReceiveTask.ReceiveTaskStates.Canceled;

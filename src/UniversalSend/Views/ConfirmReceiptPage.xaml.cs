@@ -85,8 +85,7 @@ namespace UniversalSend.Views
             }
             // Do not rely on the root page reacting to an event after the UI thread
             // unwinds; navigate directly from the page that owns the Accept click.
-            RuntimeLog.Write("Confirm accept session=" + Pending.SessionId + "; backstack-before=" +
-                              FormatBackStack());
+            RuntimeLog.Write("Confirm accept; backstack-before=" + FormatBackStack());
             Frame.Navigate(typeof(FileReceivingPage));
             // Frame.BackStack contains only pages before the current one. Navigate first,
             // then remove the ConfirmReceiptPage entry that this navigation just pushed,

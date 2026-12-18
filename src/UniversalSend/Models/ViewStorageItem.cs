@@ -1,12 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.ComponentModel;
-using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading.Tasks;
-using Windows.Storage.Streams;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
 
 namespace UniversalSend.Models
@@ -15,39 +12,32 @@ namespace UniversalSend.Models
     {
         public event PropertyChangedEventHandler PropertyChanged;
 
-        IStorageItem storageItem = null;
-        BitmapImage itemIcon = null;
+        private readonly IStorageItem _storageItem;
+        private BitmapImage _itemIcon;
 
-        protected void OnPropertyChanged([CallerMemberName] string propn = "")
+        protected void OnPropertyChanged([CallerMemberName] string propertyName = "")
         {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propn));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
         public ViewStorageItem(IStorageItem item)
         {
-            storageItem = item;
+            _storageItem = item;
             _ = GetIconAsync();
         }
 
-        /// <summary>
-        /// 文件名
-        /// </summary>
-        public string Name => storageItem?.Name;
-        /// <summary>
-        /// 关联的文件
-        /// </summary>
-        public IStorageItem Item => storageItem;
-        /// <summary>
-        /// 图标
-        /// </summary>
+        public string Name { get { return _storageItem == null ? null : _storageItem.Name; } }
+
+        public IStorageItem Item { get { return _storageItem; } }
+
         public BitmapImage Icon
         {
-            get { return itemIcon; }
+            get { return _itemIcon; }
             private set
             {
-                if (value != itemIcon)
+                if (value != _itemIcon)
                 {
-                    itemIcon = value;
+                    _itemIcon = value;
                     OnPropertyChanged();
                 }
             }
@@ -55,23 +45,31 @@ namespace UniversalSend.Models
 
         private async Task GetIconAsync()
         {
-            IRandomAccessStream stream;
-            if(storageItem is StorageFile)
+            try
             {
-                stream = await ((StorageFile)storageItem).GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem);
-            }else if(storageItem is StorageFolder)
-            {
-                stream = await ((StorageFolder)storageItem).GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem);
+                IRandomAccessStream stream = null;
+                var file = _storageItem as StorageFile;
+                if (file != null)
+                    stream = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem);
+                else
+                {
+                    var folder = _storageItem as StorageFolder;
+                    if (folder != null)
+                        stream = await folder.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem);
+                }
+                if (stream == null)
+                    return;
+                using (stream)
+                {
+                    var image = new BitmapImage { DecodePixelWidth = 100 };
+                    await image.SetSourceAsync(stream);
+                    Icon = image;
+                }
             }
-            else
+            catch
             {
-                return;
+                // Missing thumbnails leave the icon empty; they must not break folder browsing.
             }
-
-                Icon = new BitmapImage();
-            Icon.DecodePixelWidth = 100;
-            await Icon.SetSourceAsync(stream);
-            stream.Dispose();
         }
     }
 }

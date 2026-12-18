@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using UniversalSend.Controls.ContentDialogControls;
 using UniversalSend.Models;
@@ -13,17 +12,20 @@ namespace UniversalSend.Views
 {
     public sealed partial class RootPage : Page
     {
-        bool isInited = false;
+        private bool _isInited;
 
         public RootPage()
         {
-            this.InitializeComponent();
-            this.NavigationCacheMode = NavigationCacheMode.Required;
+            InitializeComponent();
+            NavigationCacheMode = NavigationCacheMode.Required;
         }
 
         private void MainNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
-            switch (((NavigationViewItem)sender.SelectedItem).Tag.ToString())
+            var item = sender.SelectedItem as NavigationViewItem;
+            if (item == null)
+                return;
+            switch (item.Tag as string)
             {
                 case "Receive":
                     MainFrame.Navigate(typeof(ReceivePage));
@@ -39,18 +41,20 @@ namespace UniversalSend.Views
 
         private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            if (!isInited)
+            if (!_isInited)
             {
-                isInited = true;
-                ((NavigationViewItem)MainNavigationView.SettingsItem).Tag = "Settings";
+                _isInited = true;
+                var settingsItem = MainNavigationView.SettingsItem as NavigationViewItem;
+                if (settingsItem != null)
+                    settingsItem.Tag = "Settings";
                 MainNavigationView.SelectedItem = ReceivePageItem;
-                StartHttpServerAsync();
+                _ = StartHttpServerAsync();
                 LocalSendRuntime.IncomingUploadRequested += LocalSendRuntime_IncomingUploadRequested;
                 LocalSendRuntime.IncomingUploadAutoAccepted += LocalSendRuntime_IncomingUploadAutoAccepted;
                 SendManager.SendPrepared += SendManager_SendPrepared;
                 NavigateHelper.NavigateToHistoryPageEvent += NavigateHelper_NavigateToHistoryPageEvent;
             }
-            while (await StorageHelper.GetReceiveStoageFolderAsync() == null)
+            while (await StorageHelper.GetReceiveStorageFolderAsync() == null)
             {
                 await ProgramData.ContentDialogManager.ShowContentDialogAsync(new PickReceiveFolderControl());
             }
@@ -93,7 +97,7 @@ namespace UniversalSend.Views
             });
         }
 
-        async Task StartHttpServerAsync()
+        private async Task StartHttpServerAsync()
         {
             try
             {
@@ -101,7 +105,7 @@ namespace UniversalSend.Views
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("LocalSend server failed to start: " + ex.Message);
+                RuntimeLog.Write("Server start failed: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
     }

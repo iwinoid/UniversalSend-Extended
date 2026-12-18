@@ -29,7 +29,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <CheckBox Grid.Column="0" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Margin="0,0,8,0"/>
+                        <CheckBox Grid.Column="0" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Margin="0,0,8,0" AutomationProperties.Name="{x:Bind FileName}"/>
                         <TextBlock Grid.Column="1" Text="{x:Bind FileName}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="2" Text="{x:Bind SizeText}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
                     </Grid>

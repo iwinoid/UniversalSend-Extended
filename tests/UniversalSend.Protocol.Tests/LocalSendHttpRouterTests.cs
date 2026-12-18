@@ -266,6 +266,88 @@ public class LocalSendHttpRouterTests
     }
 
     [Fact]
+    public async Task Oversized_content_length_is_rejected_before_opening_a_target_and_notifies_host()
+    {
+        await using var rig = new Rig();
+        var prepared = await rig.Client.PrepareUploadAsync(rig.Peer, PreparePayload(File("f1", 5)));
+
+        using (var response = await rig.Http.PostAsync(UploadUri(prepared, "f1"),
+                   new ByteArrayContent(new byte[6])))
+            Assert.Equal((HttpStatusCode)413, response.StatusCode);
+
+        Assert.Empty(rig.Host.Targets);
+        var finished = Assert.Single(rig.Host.Finished);
+        Assert.Equal(413, finished.Finish.StatusCode);
+        Assert.Equal(ReceiveSessionManager.UploadFileStatus.Failed, finished.Finish.FileStatus);
+        Assert.True(rig.Sessions.HasActiveUpload);
+
+        using (var good = new MemoryStream(Encoding.UTF8.GetBytes("hello")))
+            await rig.Client.UploadAsync(rig.Peer, prepared.SessionId, "f1", prepared.Files["f1"], good, 5);
+
+        Assert.True(Assert.Single(rig.Host.Targets).Committed);
+        Assert.Equal(200, rig.Host.Finished[^1].Finish.StatusCode);
+    }
+
+    [Fact]
+    public async Task Chunked_upload_exceeding_declared_size_is_rejected_and_notifies_host()
+    {
+        await using var rig = new Rig();
+        var prepared = await rig.Client.PrepareUploadAsync(rig.Peer, PreparePayload(File("f1", 5)));
+        using var request = new HttpRequestMessage(HttpMethod.Post, UploadUri(prepared, "f1"))
+        {
+            Content = new StreamContent(new MemoryStream(new byte[6])),
+        };
+        request.Headers.TransferEncodingChunked = true;
+
+        using (var response = await rig.Http.SendAsync(request))
+            Assert.Equal((HttpStatusCode)413, response.StatusCode);
+
+        Assert.True(Assert.Single(rig.Host.Targets).Aborted);
+        var finished = Assert.Single(rig.Host.Finished);
+        Assert.Equal(413, finished.Finish.StatusCode);
+        Assert.True(rig.Sessions.HasActiveUpload);
+    }
+
+    [Fact]
+    public async Task Target_open_failure_notifies_host_and_allows_retry()
+    {
+        await using var rig = new Rig();
+        var prepared = await rig.Client.PrepareUploadAsync(rig.Peer, PreparePayload(File("f1", 5)));
+        var originalFactory = rig.Host.TargetFactory;
+        rig.Host.TargetFactory = (reservation, ct) => throw new IOException("disk full");
+
+        using (var input = new MemoryStream(Encoding.UTF8.GetBytes("hello")))
+        {
+            var error = await Assert.ThrowsAsync<LocalSendException>(() =>
+                rig.Client.UploadAsync(rig.Peer, prepared.SessionId, "f1", prepared.Files["f1"], input, 5));
+            Assert.Equal(500, error.StatusCode);
+        }
+
+        Assert.Empty(rig.Host.Targets);
+        var failed = Assert.Single(rig.Host.Finished);
+        Assert.Equal(500, failed.Finish.StatusCode);
+        Assert.True(rig.Sessions.HasActiveUpload);
+
+        rig.Host.TargetFactory = originalFactory;
+        using (var retry = new MemoryStream(Encoding.UTF8.GetBytes("hello")))
+            await rig.Client.UploadAsync(rig.Peer, prepared.SessionId, "f1", prepared.Files["f1"], retry, 5);
+        Assert.True(Assert.Single(rig.Host.Targets).Committed);
+    }
+
+    [Theory]
+    [InlineData(false, null, "fp", true)]
+    [InlineData(true, null, "fp", false)]
+    [InlineData(true, "", "fp", false)]
+    [InlineData(true, "fp", null, false)]
+    [InlineData(true, "AABB", "aabb", true)]
+    public void Tls_requests_require_a_matching_peer_certificate_fingerprint(
+        bool isTls, string peerFingerprint, string claimedFingerprint, bool expected)
+    {
+        Assert.Equal(expected,
+            LocalSendHttpRouter.IsPeerCertificateConsistent(isTls, peerFingerprint, claimedFingerprint));
+    }
+
+    [Fact]
     public async Task Cancel_unknown_session_is_still_200_and_matching_active_cancel_clears_it()
     {
         await using var rig = new Rig();
@@ -323,6 +405,13 @@ public class LocalSendHttpRouterTests
     private static Task<HttpResponseMessage> PostJsonAsync(HttpClient http, string path, object body)
     {
         return http.PostAsync(path, new StringContent(ProtocolJson.Serialize(body), Encoding.UTF8, "application/json"));
+    }
+
+    private static string UploadUri(PrepareUploadResponseDto prepared, string fileId)
+    {
+        return "/api/localsend/v2/upload?sessionId=" + Uri.EscapeDataString(prepared.SessionId) +
+               "&fileId=" + Uri.EscapeDataString(fileId) +
+               "&token=" + Uri.EscapeDataString(prepared.Files[fileId]);
     }
 
     private sealed class Rig : IAsyncDisposable

@@ -5,7 +5,7 @@ namespace UniversalSend.Models.Protocol
 {
     /// <summary>
     /// A self-signed RSA-2048 LocalSend device identity: an X.509 v3 certificate, its SHA-256 fingerprint,
-    /// and a password-protected PKCS#12 bundle containing the matching private key.
+    /// and a fixed-password PKCS#12 bundle containing the matching private key.
     /// </summary>
     /// <remarks>
     /// The certificate is a leaf certificate meant to be pinned by <see cref="Fingerprint"/>; it is not a
@@ -38,7 +38,8 @@ namespace UniversalSend.Models.Protocol
         public byte[] CertificateDer { get; }
 
         /// <summary>
-        /// Password-protected PKCS#12 (PFX) bytes containing the certificate and its RSA private key.
+        /// PKCS#12 (PFX) bytes containing the certificate and its RSA private key, packed with the fixed
+        /// non-secret <see cref="PfxPassword"/>; file access, not that password, protects the key.
         /// The PFX uses legacy PKCS#12 TripleDES/SHA-1 protection because Windows 10 15063 cannot import
         /// AES256-SHA256 PFX files; the certificate signature itself is SHA-256 with RSA.
         /// </summary>
@@ -82,26 +83,6 @@ namespace UniversalSend.Models.Protocol
                     ClearPrivateParameters(parameters);
                 }
             }
-        }
-
-        /// <summary>
-        /// Builds an identity from an existing private RSA-2048 key. The caller keeps ownership of the
-        /// <paramref name="parameters"/> arrays: this method neither clears nor stores them. The key must
-        /// include all private CRT components (export with private parameters). A fresh random serial
-        /// number and the default validity period (now - 1 day through now + 10 years) are used.
-        /// </summary>
-        /// <param name="parameters">RSA-2048 key parameters, including all private components.</param>
-        /// <returns>The generated device identity.</returns>
-        /// <exception cref="ArgumentException">The key is not a complete 2048-bit RSA private key.</exception>
-        public static UniversalSendTlsIdentity Create(RSAParameters parameters)
-        {
-            ValidateParameters(parameters);
-            var now = DateTimeOffset.UtcNow;
-            return CreateCore(
-                parameters,
-                TruncateToSeconds(now.AddDays(-DefaultValidityDaysBefore)),
-                TruncateToSeconds(now.AddYears(DefaultValidityYearsAfter)),
-                CreateSerialNumber());
         }
 
         /// <summary>

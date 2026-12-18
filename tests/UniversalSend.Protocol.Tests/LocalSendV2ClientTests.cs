@@ -249,6 +249,31 @@ public class LocalSendV2ClientTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetInfoAsync(peer));
     }
 
+    [Fact]
+    public async Task Oversized_success_response_is_rejected()
+    {
+        var body = new string('x', 1024 * 1024 + 1);
+        var handler = new CallbackHandler((_, _) => Task.FromResult(Json(200, body)));
+        var client = new LocalSendV2Client(new HttpClient(handler));
+
+        var error = await Assert.ThrowsAsync<LocalSendException>(() => client.GetInfoAsync(Peer));
+
+        Assert.Equal(LocalSendException.InvalidResponseCode, error.StatusCode);
+        Assert.Contains("too large", error.Message);
+    }
+
+    [Fact]
+    public async Task Oversized_error_response_keeps_the_http_status()
+    {
+        var body = new string('x', 1024 * 1024 + 1);
+        var handler = new CallbackHandler((_, _) => Task.FromResult(Json(500, body)));
+        var client = new LocalSendV2Client(new HttpClient(handler));
+
+        var error = await Assert.ThrowsAsync<LocalSendException>(() => client.GetInfoAsync(Peer));
+
+        Assert.Equal(500, error.StatusCode);
+    }
+
     private sealed class CallbackHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _callback;

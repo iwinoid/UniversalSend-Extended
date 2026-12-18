@@ -7,7 +7,6 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using UniversalSend.Models.Data;
-using UniversalSend.Models.HttpData;
 using UniversalSend.Models.Protocol;
 using UniversalSend.Models.Tasks;
 using UniversalSend.Models.Tls;
@@ -25,6 +24,7 @@ namespace UniversalSend.Models
         private static readonly object Gate = new object();
         private static readonly object PendingGate = new object();
         private static readonly object ReceiveGate = new object();
+        private static readonly SemaphoreSlim LifecycleGate = new SemaphoreSlim(1, 1);
         private static readonly Dictionary<string, ReceiveTask> ReceiveTasksById =
             new Dictionary<string, ReceiveTask>(StringComparer.Ordinal);
 
@@ -45,11 +45,6 @@ namespace UniversalSend.Models
             get { lock (Gate) { return _server != null && _server.IsRunning; } }
         }
 
-        public static int Port
-        {
-            get { lock (Gate) { return _server == null ? 0 : _server.Port; } }
-        }
-
         public static ILocalSendV2Client Client
         {
             get
@@ -63,15 +58,8 @@ namespace UniversalSend.Models
             }
         }
 
-        public static PendingUploadPreparation CurrentPending
-        {
-            get { lock (PendingGate) { return _pending; } }
-        }
-
         public static void RefreshLocalDevice()
         {
-            if (Settings.UserSettings == null)
-                Settings.InitUserSettings();
             var device = ProgramData.LocalDevice;
             device.Alias = Settings.GetSettingContentAsString(Settings.Network_DeviceName) ?? "Windows Phone (UWP)";
             device.DeviceModel = Settings.GetSettingContentAsString(Settings.Network_DeviceModel) ?? "Windows Phone";
@@ -99,8 +87,6 @@ namespace UniversalSend.Models
 
         public static string GetOrCreateFingerprint()
         {
-            if (Settings.UserSettings == null)
-                Settings.InitUserSettings();
             var existing = Settings.GetSettingContentAsString(Settings.Device_Fingerprint);
             if (!string.IsNullOrEmpty(existing))
                 return existing;
@@ -142,6 +128,19 @@ namespace UniversalSend.Models
 
         public static async Task StartAsync()
         {
+            await LifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StartCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                LifecycleGate.Release();
+            }
+        }
+
+        private static async Task StartCoreAsync()
+        {
             lock (Gate)
             {
                 if (_server != null && _server.IsRunning)
@@ -168,8 +167,7 @@ namespace UniversalSend.Models
             var sessions = new ReceiveSessionManager(pin: null, verifyChecksums: true);
             var router = new LocalSendHttpRouter(sessions, host);
             var server = new HttpWireServer(router.HandleAsync, IPAddress.Any, port,
-                tlsCertificate: encryptionEnabled ? TlsDeviceContext.ServerCertificate : null,
-                requireClientCertificate: true);
+                tlsCertificate: encryptionEnabled ? TlsDeviceContext.ServerCertificate : null);
             server.Start();
             RuntimeLog.Write("Server listening port=" + port + " tls=" + encryptionEnabled);
             lock (Gate)
@@ -190,6 +188,19 @@ namespace UniversalSend.Models
 
         public static async Task StopAsync()
         {
+            await LifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                LifecycleGate.Release();
+            }
+        }
+
+        private static async Task StopCoreAsync()
+        {
             HttpWireServer server;
             lock (Gate)
             {
@@ -201,7 +212,6 @@ namespace UniversalSend.Models
             if (server != null)
             {
                 await server.StopAsync();
-                server.Dispose();
             }
             lock (PendingGate)
             {
@@ -214,8 +224,16 @@ namespace UniversalSend.Models
 
         public static async Task RestartAsync()
         {
-            await StopAsync();
-            await StartAsync();
+            await LifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+                await StartCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                LifecycleGate.Release();
+            }
         }
 
         public static async Task<bool> AnnounceAsync()
@@ -276,7 +294,7 @@ namespace UniversalSend.Models
                 {
                     foreach (var task in ReceiveTaskManager.ReceivingTasks)
                     {
-                        if (task.TaskState == ReceiveTask.ReceiveTaskStates.Wating ||
+                        if (task.TaskState == ReceiveTask.ReceiveTaskStates.Waiting ||
                             task.TaskState == ReceiveTask.ReceiveTaskStates.Receiving)
                         {
                             task.TaskState = ReceiveTask.ReceiveTaskStates.Canceled;
@@ -316,10 +334,14 @@ namespace UniversalSend.Models
         {
             if (string.IsNullOrEmpty(protocol))
             {
-                var plain = await TryFindDeviceAsync(ip, port, "http").ConfigureAwait(false);
-                if (plain != null)
-                    return plain;
-                return await TryFindDeviceAsync(ip, port, "https").ConfigureAwait(false);
+                // HTTPS is the default for current LocalSend peers. Trying it first avoids waiting for
+                // a full HTTP timeout on every modern device before falling back to legacy plain HTTP.
+                var preferred = IsEncryptionEnabled() ? "https" : "http";
+                var found = await TryFindDeviceAsync(ip, port, preferred).ConfigureAwait(false);
+                if (found != null)
+                    return found;
+                return await TryFindDeviceAsync(ip, port, preferred == "https" ? "http" : "https")
+                    .ConfigureAwait(false);
             }
             var normalized = NormalizeProtocol(protocol);
             return normalized == null ? null : await TryFindDeviceAsync(ip, port, normalized).ConfigureAwait(false);
@@ -406,10 +428,7 @@ namespace UniversalSend.Models
                 return true;
             if (mode != ReceiveManager.QuickSaveMode.Favorites || pending == null)
                 return false;
-            var favorites = FavoriteManager.Favorites;
-            if (favorites == null)
-                return false;
-            foreach (var favorite in favorites)
+            foreach (var favorite in FavoriteManager.GetSnapshot())
             {
                 if (favorite != null &&
                     string.Equals(favorite.IPAddr, pending.PeerIp, StringComparison.OrdinalIgnoreCase))
@@ -420,13 +439,6 @@ namespace UniversalSend.Models
 
         private static void PrepareReceivingTasks(PendingUploadPreparation pending, IEnumerable<string> ids)
         {
-            var sender = pending.Sender;
-            var info = new InfoData
-            {
-                alias = sender == null ? "" : sender.Alias,
-                deviceModel = sender == null ? "" : sender.DeviceModel,
-                deviceType = sender == null ? "" : sender.DeviceType,
-            };
             lock (ReceiveGate)
             {
                 ReceiveTaskManager.ReceivingTasks.Clear();
@@ -446,8 +458,7 @@ namespace UniversalSend.Models
                             FileType = file.FileType,
                             Text = file.Preview,
                         },
-                        sender = info,
-                        TaskState = ReceiveTask.ReceiveTaskStates.Wating,
+                        TaskState = ReceiveTask.ReceiveTaskStates.Waiting,
                     };
                     ReceiveTaskManager.ReceivingTasks.Add(task);
                     ReceiveTasksById[id] = task;
@@ -472,17 +483,26 @@ namespace UniversalSend.Models
         {
             RuntimeLog.Write("Discovery binding UDP " + ProtocolConstants.MulticastPort);
             var socket = new DatagramSocket();
-            socket.MessageReceived += OnAnnouncementReceived;
-            await socket.BindServiceNameAsync(ProtocolConstants.MulticastPort.ToString());
-            RuntimeLog.Write("Discovery UDP bound, joining " + ProtocolConstants.MulticastAddress);
-            socket.JoinMulticastGroup(new HostName(ProtocolConstants.MulticastAddress));
-            RuntimeLog.Write("Discovery multicast joined");
-            lock (Gate)
+            try
             {
-                _announceSocket = socket;
+                socket.MessageReceived += OnAnnouncementReceived;
+                await socket.BindServiceNameAsync(ProtocolConstants.MulticastPort.ToString());
+                RuntimeLog.Write("Discovery UDP bound, joining " + ProtocolConstants.MulticastAddress);
+                socket.JoinMulticastGroup(new HostName(ProtocolConstants.MulticastAddress));
+                RuntimeLog.Write("Discovery multicast joined");
+                lock (Gate)
+                {
+                    _announceSocket = socket;
+                }
+                var announced = await AnnounceAsync();
+                RuntimeLog.Write("Discovery initial announce=" + announced);
             }
-            var announced = await AnnounceAsync();
-            RuntimeLog.Write("Discovery initial announce=" + announced);
+            catch
+            {
+                try { socket.MessageReceived -= OnAnnouncementReceived; } catch { }
+                try { socket.Dispose(); } catch { }
+                throw;
+            }
         }
 
         private static void StopDiscovery()
@@ -519,11 +539,6 @@ namespace UniversalSend.Models
                     json = System.Text.Encoding.UTF8.GetString(bytes);
                 }
                 var announcement = ProtocolJson.Deserialize<AnnouncementDto>(json);
-                RuntimeLog.Write("UDP datagram received from " +
-                                  (args.RemoteAddress == null ? "?" : args.RemoteAddress.CanonicalName) +
-                                  " alias=" + (announcement == null ? "(null)" : announcement.Alias) +
-                                  " protocol=" + (announcement == null ? "(null)" : announcement.Protocol) +
-                                  " port=" + (announcement == null ? 0 : announcement.Port));
                 var protocol = announcement == null ? null : NormalizeProtocol(announcement.Protocol);
                 if (announcement == null || !announcement.Announce || announcement.Port <= 0 ||
                     announcement.Port > 65535 || protocol == null)
@@ -538,6 +553,8 @@ namespace UniversalSend.Models
                 var remote = args.RemoteAddress == null ? "" : args.RemoteAddress.CanonicalName;
                 if (string.IsNullOrEmpty(remote) || remote.IndexOf(':') >= 0)
                     return;
+                RuntimeLog.Write("UDP announcement from " + remote + ":" + announcement.Port +
+                                  " via " + protocol + " alias=" + (announcement.Alias ?? ""));
                 var peer = new LocalSendPeer
                 {
                     Host = remote,
@@ -550,7 +567,7 @@ namespace UniversalSend.Models
                                   " alias=" + (info == null ? "(null)" : info.Alias));
                 if (info == null)
                     return;
-                Register.NewDeviceRegisterV1Event(new Device
+                DeviceManager.AddKnownDevices(new Device
                 {
                     Alias = info.Alias ?? announcement.Alias ?? "",
                     DeviceModel = info.DeviceModel ?? announcement.DeviceModel ?? "",
@@ -572,7 +589,7 @@ namespace UniversalSend.Models
 
         private static async Task<StorageFolder> GetReceiveFolderAsync()
         {
-            var selected = await StorageHelper.GetReceiveStoageFolderAsync();
+            var selected = await StorageHelper.GetReceiveStorageFolderAsync();
             return selected ?? ApplicationData.Current.LocalFolder;
         }
 
@@ -617,7 +634,7 @@ namespace UniversalSend.Models
                     HttpProtocol = peer.Protocol ?? "http",
                     ProtocolVersion = peer.Version ?? ProtocolConstants.Version,
                 };
-                Register.NewDeviceRegisterV1Event(device);
+                DeviceManager.AddKnownDevices(device);
             }
 
             public async Task<IncomingUploadDecision> RequestUploadConfirmationAsync(PendingUploadPreparation pending,
@@ -708,7 +725,7 @@ namespace UniversalSend.Models
                 {
                     if (!ReceiveTasksById.TryGetValue(reservation.FileId, out receiveTask))
                         return;
-                    if (receiveTask.TaskState == ReceiveTask.ReceiveTaskStates.Wating)
+                    if (receiveTask.TaskState == ReceiveTask.ReceiveTaskStates.Waiting)
                         receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Receiving;
                     receiveTask.TransferProgress = reservation.ExpectedSize <= 0
                         ? 100
@@ -763,7 +780,12 @@ namespace UniversalSend.Models
                     RuntimeLog.Write("Upload finished: " + reservation.FileId + " -> " + savedFileName);
                     try
                     {
-                        await AddReceivedHistoryAsync(reservation, savedFileName);
+                        Device fallbackSender;
+                        lock (PendingGate)
+                        {
+                            fallbackSender = _currentSender;
+                        }
+                        await AddReceivedHistoryAsync(reservation, savedFileName, fallbackSender);
                     }
                     catch (Exception ex)
                     {
@@ -777,26 +799,29 @@ namespace UniversalSend.Models
                 Raise(ReceiveStateChanged);
             }
 
-            private static async Task AddReceivedHistoryAsync(UploadReservation reservation, string savedFileName)
+            private static async Task AddReceivedHistoryAsync(UploadReservation reservation, string savedFileName,
+                Device fallbackSender)
             {
                 var folder = await GetReceiveFolderAsync();
                 var file = await folder.GetFileAsync(savedFileName);
                 var token = StorageApplicationPermissions.FutureAccessList.Add(file);
-                Device sender;
-                lock (PendingGate)
-                {
-                    sender = _currentSender;
-                }
+                var sender = reservation.Sender;
                 var senderDevice = new Device
                 {
-                    Alias = sender == null ? "" : sender.Alias,
-                    DeviceModel = sender == null ? "" : sender.DeviceModel,
-                    DeviceType = sender == null ? "" : sender.DeviceType,
-                    Fingerprint = sender == null ? "" : sender.Fingerprint,
-                    HttpProtocol = sender == null ? "http" : sender.HttpProtocol,
-                    ProtocolVersion = sender == null ? ProtocolConstants.Version : sender.ProtocolVersion,
+                    Alias = sender != null ? sender.Alias ?? "" : fallbackSender == null ? "" : fallbackSender.Alias,
+                    DeviceModel = sender != null ? sender.DeviceModel ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceModel,
+                    DeviceType = sender != null ? sender.DeviceType ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceType,
+                    Fingerprint = sender != null ? sender.Fingerprint ?? "" : fallbackSender == null ? "" : fallbackSender.Fingerprint,
+                    HttpProtocol = sender != null
+                        ? (sender.Protocol ?? "http")
+                        : fallbackSender == null ? "http" : fallbackSender.HttpProtocol,
+                    ProtocolVersion = sender != null
+                        ? (sender.Version ?? ProtocolConstants.Version)
+                        : fallbackSender == null ? ProtocolConstants.Version : fallbackSender.ProtocolVersion,
                     IP = reservation.PeerIp,
-                    Port = sender == null ? ProtocolConstants.DefaultPort : sender.Port,
+                    Port = sender != null
+                        ? sender.Port
+                        : fallbackSender == null ? ProtocolConstants.DefaultPort : fallbackSender.Port,
                 };
                 var historyFile = new UniversalSendFile
                 {
@@ -807,7 +832,6 @@ namespace UniversalSend.Models
                     Text = reservation.File.Preview,
                 };
                 HistoryManager.AddHistoriesList(new History(historyFile, token, senderDevice));
-                await Task.FromResult(0);
             }
 
             private sealed class ProgressMark

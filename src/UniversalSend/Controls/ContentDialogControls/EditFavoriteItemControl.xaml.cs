@@ -1,33 +1,21 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using UniversalSend.Models;
 using UniversalSend.Models.Data;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using UniversalSend.Models.Protocol;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
-
-//https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
 namespace UniversalSend.Controls.ContentDialogControls
 {
     public sealed partial class EditFavoriteItemControl : UserControl
     {
-        public Favorite Favorite { get;set; }
+        public Favorite Favorite { get; set; }
+
         public EditFavoriteItemControl(Favorite favorite)
         {
-            this.InitializeComponent();
+            InitializeComponent();
             Favorite = favorite;
-
             TitleTextBlock.Text = "编辑";
             DeviceNameTextBox.Text = Favorite.DeviceName;
             IPAddrTextBox.Text = Favorite.IPAddr;
@@ -36,19 +24,27 @@ namespace UniversalSend.Controls.ContentDialogControls
 
         public EditFavoriteItemControl()
         {
-            this.InitializeComponent();
+            InitializeComponent();
             TitleTextBlock.Text = "添加到收藏夹";
             DeleteButton.Visibility = Visibility.Collapsed;
+            PortTextBox.Text = ProtocolConstants.DefaultPort.ToString();
         }
 
         public EditFavoriteItemControl(Device device)
         {
-            this.InitializeComponent();
+            InitializeComponent();
             TitleTextBlock.Text = "添加到收藏夹";
             DeleteButton.Visibility = Visibility.Collapsed;
-            DeviceNameTextBox.Text = device.Alias;
-            IPAddrTextBox.Text = device.IP;
-            PortTextBox.Text = device.Port.ToString();
+            if (device != null)
+            {
+                DeviceNameTextBox.Text = device.Alias;
+                IPAddrTextBox.Text = device.IP;
+                PortTextBox.Text = (device.Port > 0 ? device.Port : ProtocolConstants.DefaultPort).ToString();
+            }
+            else
+            {
+                PortTextBox.Text = ProtocolConstants.DefaultPort.ToString();
+            }
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
@@ -58,46 +54,45 @@ namespace UniversalSend.Controls.ContentDialogControls
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            SolidColorBrush solidColorBrush = new SolidColorBrush(Colors.Red);
-            /*To-Do:校验并保存*/
-            if(String.IsNullOrEmpty(DeviceNameTextBox.Text))
+            var deviceName = (DeviceNameTextBox.Text ?? "").Trim();
+            if (deviceName.Length == 0)
             {
-                DeviceNameTextBox.BorderBrush = solidColorBrush;
+                DeviceNameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
                 return;
             }
-            if(String.IsNullOrEmpty(IPAddrTextBox.Text) || !StringHelper.IsIpaddr(IPAddrTextBox.Text))
+            var ipAddress = (IPAddrTextBox.Text ?? "").Trim();
+            if (!StringHelper.IsIpaddr(ipAddress))
             {
-                IPAddrTextBox.BorderBrush = solidColorBrush;
+                IPAddrTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
                 return;
             }
-            if(String.IsNullOrEmpty(PortTextBox.Text) && !PortTextBox.Text.All(char.IsDigit))
+            long port = ProtocolConstants.DefaultPort;
+            if (!string.IsNullOrWhiteSpace(PortTextBox.Text))
             {
-                PortTextBox.BorderBrush = solidColorBrush;
-                return;
-            }else if(String.IsNullOrEmpty(PortTextBox.Text))
-            {
-                PortTextBox.Text = "53317";
+                int parsedPort;
+                if (!int.TryParse(PortTextBox.Text.Trim(), out parsedPort) || parsedPort < 1 || parsedPort > 65535)
+                {
+                    PortTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                    return;
+                }
+                port = parsedPort;
             }
 
             if (Favorite == null)
             {
-                Favorite = new Favorite(DeviceNameTextBox.Text,IPAddrTextBox.Text,Convert.ToInt64(PortTextBox.Text));
-                FavoriteManager.Favorites.Add(Favorite);
-                FavoriteManager.SaveFavoritesData();
+                Favorite = new Favorite(deviceName, ipAddress, port);
+                FavoriteManager.AddFavorite(Favorite);
             }
             else
             {
-                Favorite.DeviceName = DeviceNameTextBox.Text;
-                Favorite.IPAddr = IPAddrTextBox.Text;
-                Favorite.Port = Convert.ToInt64(PortTextBox.Text);
-                FavoriteManager.SaveFavoritesData();
+                FavoriteManager.UpdateFavorite(Favorite, deviceName, ipAddress, port);
             }
             ProgramData.ContentDialogManager.HideContentDialog();
         }
 
         private void DeleteButton_Click(object sender, RoutedEventArgs e)
         {
-            FavoriteManager.Favorites.Remove(Favorite);
+            FavoriteManager.RemoveFavorite(Favorite);
             ProgramData.ContentDialogManager.HideContentDialog();
         }
     }

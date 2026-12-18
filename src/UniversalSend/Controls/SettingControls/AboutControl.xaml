@@ -11,13 +11,10 @@
 
     <StackPanel Margin="0,0,0,48">
         <Image Source="/Assets/StoreLogo.png" Height="64" Width="64" HorizontalAlignment="Left"/>
-        <TextBlock Text="UniversalSend"/>
+        <TextBlock Text="UniversalSend Extended"/>
         <TextBlock Name="About_AppMessageTextBlock" Text=""/>
-        <TextBlock Name="About_UpdateMessage"/>
-        <ProgressBar IsIndeterminate="True" Name="CheckForUpdateProgressBar" Visibility="Collapsed"/>
-        <Button Content="检查更新" Name="About_CheckForUpdateButton" Click="About_CheckForUpdateButton_Click"/>
-        <HyperlinkButton Content="项目仓库（Github）" NavigateUri="https://github.com/Pigeon-Ming/UniversalSend"/>
-        <TextBlock Text="引用" Style="{ThemeResource BodyTextBlockStyle}" Margin="0,16,0,0"/>
+        <HyperlinkButton Content="原项目（GitHub）" NavigateUri="https://github.com/Pigeon-Ming/UniversalSend"/>
+        <TextBlock Text="参考" Style="{ThemeResource BodyTextBlockStyle}" Margin="0,16,0,0"/>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition/>
@@ -27,12 +24,11 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="auto"/>
                 <ColumnDefinition/>
-                <ColumnDefinition/>
             </Grid.ColumnDefinitions>
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Text="传输协议" />
             <HyperlinkButton Grid.Column="1" Content="localsend/protocol" NavigateUri="https://github.com/localsend/protocol"/>
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Grid.Row="1" Text="协议实现" Margin="0,0,8,0"/>
-            <HyperlinkButton Grid.Column="1" Grid.Row="1" Content="本地 v2.2 核心（不依赖 restup）" NavigateUri="https://github.com/localsend/protocol"/>
+            <TextBlock Grid.Column="1" Grid.Row="1" VerticalAlignment="Center" Text="本地 v2.2 核心（不依赖 restup）"/>
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Grid.Row="2" Text="官方参考" Margin="0,0,8,0"/>
             <HyperlinkButton Grid.Column="1" Grid.Row="2" Content="localsend/localsend" NavigateUri="https://github.com/localsend/localsend"/>
         </Grid>

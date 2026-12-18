@@ -1,172 +1,165 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+using System;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using UniversalSend.Models;
-using UniversalSend.Models.Tasks;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.Storage;
 using Windows.Storage.AccessCache;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
-
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
 
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class HistoryPage : Page
     {
-
-        bool UseInternalExplorer { get; set; }
+        private bool UseInternalExplorer { get; set; }
 
         public HistoryPage()
         {
-            this.InitializeComponent();
-            UseInternalExplorer = Convert.ToBoolean(Settings.GetSettingContentAsString(Settings.Lab_UseInternalExplorer));
-            initAsync();
+            InitializeComponent();
+            UseInternalExplorer = Convert.ToBoolean(
+                Settings.GetSettingContentAsString(Settings.Lab_UseInternalExplorer) ?? "False");
         }
 
-        async Task initAsync()
+        protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
-            
-            
+            base.OnNavigatedTo(e);
+            await InitAsync();
+        }
+
+        private async Task InitAsync()
+        {
             try
             {
-                StorageFolder storageFolder = await StorageHelper.GetReceiveStoageFolderAsync();
+                var storageFolder = await StorageHelper.GetReceiveStorageFolderAsync();
                 if (storageFolder == null)
                     LaunchFolderButton.IsEnabled = false;
             }
             catch
             {
-
+                LaunchFolderButton.IsEnabled = false;
             }
-
             UpdateUI();
-
         }
 
-        void UpdateUI()
+        private void UpdateUI()
         {
-            MainListView.ItemsSource = null;
-            List<History> list = HistoryManager.HistoriesList.ToList();
+            var list = HistoryManager.GetHistoriesSnapshot();
             list.Reverse();
             MainListView.ItemsSource = list;
         }
 
-        private void GoBackButton_Click(object sender, RoutedEventArgs e)
-        {
-            Frame.GoBack();
-        }
-
         private async void LaunchFolderButton_Click(object sender, RoutedEventArgs e)
         {
-            if(UseInternalExplorer)
+            if (UseInternalExplorer)
             {
-                Frame.Navigate(typeof(ExplorerPage), null, new DrillInNavigationTransitionInfo());
+                Frame.Navigate(typeof(ExplorerPage));
+                return;
             }
-            else
+            var folder = await StorageHelper.GetReceiveStorageFolderAsync();
+            if (folder == null)
             {
-                var t = new FolderLauncherOptions();
-                StorageFolder folder = await StorageHelper.GetReceiveStoageFolderAsync();
-                await Launcher.LaunchFolderAsync(folder, t);
+                await MessageDialogManager.FileIsNotExistAsync();
+                return;
             }
+            await Launcher.LaunchFolderAsync(folder, new FolderLauncherOptions());
         }
 
         private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
         {
-            HistoryManager.HistoriesList.Clear();
-            HistoryManager.SaveHistoriesList();
+            HistoryManager.Clear();
             UpdateUI();
         }
 
         private async void MainListView_ItemClick(object sender, ItemClickEventArgs e)
         {
-            History history = e.ClickedItem as History;
+            var history = e.ClickedItem as History;
             if (history == null)
                 return;
-            if(String.IsNullOrEmpty(history.FutureAccessListToken))
-            {
-                Frame.Navigate(typeof(ReceivedTextPage),history.File);
-            }
+            if (string.IsNullOrEmpty(history.FutureAccessListToken))
+                Frame.Navigate(typeof(ReceivedTextPage), history);
             else
-            {
                 await LaunchFileAsync(history);
+        }
+
+        private async Task LaunchFileAsync(History history)
+        {
+            if (history == null || string.IsNullOrEmpty(history.FutureAccessListToken) ||
+                !StorageApplicationPermissions.FutureAccessList.ContainsItem(history.FutureAccessListToken))
+            {
+                await MessageDialogManager.FileIsNotExistAsync();
+                return;
+            }
+            try
+            {
+                var storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(history.FutureAccessListToken);
+                await Launcher.LaunchFileAsync(storageFile);
+            }
+            catch
+            {
+                await MessageDialogManager.FileIsNotExistAsync();
             }
         }
 
-        async Task LaunchFileAsync(History history)
-        {
-            if(StorageApplicationPermissions.FutureAccessList.ContainsItem(history.FutureAccessListToken))
-            {
-                try
-                {
-                    StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(history.FutureAccessListToken);
-                    await Launcher.LaunchFileAsync(storageFile);
-                }
-                catch
-                {
-                    await MessageDialogManager.FileIsNotExistAsync();
-                }
-            }
-                
-        }
+        private History RightTabedHistoryItem { get; set; }
 
         private void MainListView_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            RightTabedHistoryItem = (e.OriginalSource as FrameworkElement).DataContext as History;
-            if(String.IsNullOrEmpty(RightTabedHistoryItem.FutureAccessListToken))
+            SetContextTarget(e.OriginalSource as FrameworkElement);
+        }
+
+        private void MainListView_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        {
+            SetContextTarget(args.OriginalSource as FrameworkElement);
+            if (RightTabedHistoryItem == null)
             {
-                MenuFlyout_OpenFile.Visibility = Visibility.Collapsed;
-                MenuFlyout_OpenFilePath.Visibility = Visibility.Collapsed;
-            }else
-            {
-                MenuFlyout_OpenFile.Visibility = Visibility.Visible;
-                MenuFlyout_OpenFilePath.Visibility = Visibility.Visible;
+                args.Handled = true;
+                return;
             }
         }
 
-        History RightTabedHistoryItem { get; set; }
+        private void SetContextTarget(FrameworkElement element)
+        {
+            RightTabedHistoryItem = element == null ? null : element.DataContext as History;
+            if (RightTabedHistoryItem == null)
+                return;
+            var hasFile = !string.IsNullOrEmpty(RightTabedHistoryItem.FutureAccessListToken);
+            MenuFlyout_OpenFile.Visibility = hasFile ? Visibility.Visible : Visibility.Collapsed;
+            MenuFlyout_OpenFilePath.Visibility = hasFile ? Visibility.Visible : Visibility.Collapsed;
+            if (MenuFlyout_OpenFilePath != null)
+                MenuFlyout_OpenFilePath.IsEnabled = !UseInternalExplorer;
+        }
 
         private void MenuFlyout_Delete_Click(object sender, RoutedEventArgs e)
         {
-            HistoryManager.HistoriesList.Remove(RightTabedHistoryItem);
-            HistoryManager.SaveHistoriesList();
+            if (RightTabedHistoryItem == null)
+                return;
+            HistoryManager.Remove(RightTabedHistoryItem);
             UpdateUI();
-
-        }
-
-        private void MenuFlyout_Info_Click(object sender, RoutedEventArgs e)
-        {
-            /*To-Do:历史记录详细信息弹窗*/
         }
 
         private async void MenuFlyout_OpenFilePath_Click(object sender, RoutedEventArgs e)
         {
-            if (StorageApplicationPermissions.FutureAccessList.ContainsItem(RightTabedHistoryItem.FutureAccessListToken))
+            var history = RightTabedHistoryItem;
+            if (history == null || string.IsNullOrEmpty(history.FutureAccessListToken) ||
+                !StorageApplicationPermissions.FutureAccessList.ContainsItem(history.FutureAccessListToken))
+                return;
+            try
             {
-                try
-                {
-                    StorageFile file = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(RightTabedHistoryItem.FutureAccessListToken);
-                    await Launcher.LaunchFolderPathAsync(file.Path.Substring(0, file.Path.LastIndexOf("\\")));
-                }
-                catch
+                var file = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(history.FutureAccessListToken);
+                var folderPath = Path.GetDirectoryName(file.Path);
+                if (string.IsNullOrEmpty(folderPath))
                 {
                     await MessageDialogManager.FileIsNotExistAsync();
+                    return;
                 }
+                await Launcher.LaunchFolderPathAsync(folderPath);
+            }
+            catch
+            {
+                await MessageDialogManager.FileIsNotExistAsync();
             }
         }
 
@@ -175,21 +168,10 @@ namespace UniversalSend.Views
             await LaunchFileAsync(RightTabedHistoryItem);
         }
 
-        private void ListViewMenuFlyout_Opened(object sender, object e)
-        {
-            if (RightTabedHistoryItem == null)
-            {
-                ListViewMenuFlyout.Hide();
-                return;
-            }
-        }
-
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            if (UseInternalExplorer)
-            {
+            if (UseInternalExplorer && MenuFlyout_OpenFilePath != null)
                 MenuFlyout_OpenFilePath.IsEnabled = false;
-            }
         }
     }
 }

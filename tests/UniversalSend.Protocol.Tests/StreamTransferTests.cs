@@ -51,6 +51,31 @@ public class StreamTransferTests
         Assert.Equal(0, output.Length);
     }
 
+    [Fact]
+    public async Task Rejects_payload_larger_than_maximum_before_writing_the_excess()
+    {
+        using var input = new MemoryStream(new byte[10]);
+        using var output = new MemoryStream();
+
+        var ex = await Assert.ThrowsAsync<HttpWireException>(() =>
+            StreamTransfer.CopyAndHashAsync(input, output, null, CancellationToken.None, maxBytes: 4));
+
+        Assert.Equal(413, ex.StatusCode);
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public async Task Accepts_payload_exactly_at_maximum()
+    {
+        using var input = new MemoryStream(new byte[10]);
+        using var output = new MemoryStream();
+
+        var result = await StreamTransfer.CopyAndHashAsync(input, output, null, CancellationToken.None, maxBytes: 10);
+
+        Assert.Equal(10, result.BytesTransferred);
+        Assert.Equal(10, output.Length);
+    }
+
     private sealed class SynchronousProgress<T> : IProgress<T>
     {
         private readonly Action<T> _report;

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -124,7 +124,7 @@
     <value>发送</value>
   </data>
   <data name="RootPage15063_SettingPageItem.Label" xml:space="preserve">
-    <value>发送</value>
+    <value>设置</value>
   </data>
   <data name="RootPage_ReceivePageItem.Content" xml:space="preserve">
     <value>接收</value>
@@ -137,9 +137,6 @@
   </data>
   <data name="SendPage_AddSendTaskTextBlock.Text" xml:space="preserve">
     <value>添加文件</value>
-  </data>
-  <data name="SendPage_EditSendTasksButton.Content" xml:space="preserve">
-    <value>编辑</value>
   </data>
   <data name="SendPage_FileCount" xml:space="preserve">
     <value>文件：</value>
@@ -183,11 +180,11 @@
   <data name="Settings_Network_DeviceType" xml:space="preserve">
     <value>设备类型</value>
   </data>
-  <data name="Settings_Network_MulticastAddress" xml:space="preserve">
-    <value>多线程广播</value>
+  <data name="Settings_Network_Encryption" xml:space="preserve">
+    <value>加密传输（HTTPS）</value>
   </data>
   <data name="Settings_Network_Port" xml:space="preserve">
-    <value>端口</value>
+    <value>端口（重启服务后生效）</value>
   </data>
   <data name="Settings_Network_Server" xml:space="preserve">
     <value>服务器</value>

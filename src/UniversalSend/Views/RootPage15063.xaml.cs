@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using UniversalSend.Controls.ContentDialogControls;
 using UniversalSend.Models;
@@ -13,12 +12,12 @@ namespace UniversalSend.Views
 {
     public sealed partial class RootPage15063 : Page
     {
-        bool isInited = false;
+        private bool _isInited;
 
         public RootPage15063()
         {
-            this.InitializeComponent();
-            this.NavigationCacheMode = NavigationCacheMode.Required;
+            InitializeComponent();
+            NavigationCacheMode = NavigationCacheMode.Required;
         }
 
         private void BottomAppBarSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -38,17 +37,17 @@ namespace UniversalSend.Views
 
         private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            MainFrame.Navigate(typeof(ReceivePage));
-            if (!isInited)
+            if (!_isInited)
             {
-                isInited = true;
-                StartHttpServerAsync();
+                _isInited = true;
+                MainFrame.Navigate(typeof(ReceivePage));
+                _ = StartHttpServerAsync();
                 LocalSendRuntime.IncomingUploadRequested += LocalSendRuntime_IncomingUploadRequested;
                 LocalSendRuntime.IncomingUploadAutoAccepted += LocalSendRuntime_IncomingUploadAutoAccepted;
                 SendManager.SendPrepared += SendManager_SendPrepared;
                 NavigateHelper.NavigateToHistoryPageEvent += NavigateHelper_NavigateToHistoryPageEvent;
             }
-            while (await StorageHelper.GetReceiveStoageFolderAsync() == null)
+            while (await StorageHelper.GetReceiveStorageFolderAsync() == null)
             {
                 await ProgramData.ContentDialogManager.ShowContentDialogAsync(new PickReceiveFolderControl());
             }
@@ -91,7 +90,7 @@ namespace UniversalSend.Views
             });
         }
 
-        async Task StartHttpServerAsync()
+        private async Task StartHttpServerAsync()
         {
             try
             {
@@ -99,7 +98,7 @@ namespace UniversalSend.Views
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("LocalSend server failed to start: " + ex.Message);
+                RuntimeLog.Write("Server start failed: " + ex.GetType().Name + ": " + ex.Message);
             }
         }
     }

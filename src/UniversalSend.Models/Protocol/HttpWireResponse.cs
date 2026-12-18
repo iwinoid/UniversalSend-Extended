@@ -7,7 +7,6 @@ namespace UniversalSend.Models.Protocol
     public sealed class HttpWireResponse
     {
         public int StatusCode { get; set; }
-        public string ReasonPhrase { get; set; }
         public string ContentType { get; set; }
         public byte[] Body { get; set; }
         public IDictionary<string, string> Headers { get; } =
@@ -33,20 +32,8 @@ namespace UniversalSend.Models.Protocol
             return Json(statusCode, new ApiErrorDto { Message = message ?? "" });
         }
 
-        public static HttpWireResponse Text(int statusCode, string text, string contentType = "text/plain; charset=utf-8")
-        {
-            return new HttpWireResponse
-            {
-                StatusCode = statusCode,
-                ContentType = contentType,
-                Body = Encoding.UTF8.GetBytes(text ?? ""),
-            };
-        }
-
         internal string GetReasonPhrase()
         {
-            if (!string.IsNullOrEmpty(ReasonPhrase))
-                return ReasonPhrase;
             switch (StatusCode)
             {
                 case 100: return "Continue";
