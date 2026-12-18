@@ -1,10 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.ComponentModel;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 using Windows.UI.Xaml.Data;
 
 namespace UniversalSend.Models
@@ -13,28 +9,27 @@ namespace UniversalSend.Models
     {
         public object Convert(object value, Type targetType, object parameter, string language)
         {
-            if (value is Enum enumValue)
+            var enumValue = value as Enum;
+            if (enumValue != null)
             {
-                MemberInfo[] memberInfo = value.GetType().GetMember(enumValue.ToString());
-
-                if (memberInfo != null && memberInfo.Length > 0)
+                var members = value.GetType().GetMember(enumValue.ToString());
+                if (members != null && members.Length > 0)
                 {
-                    // 尝试获取 Description 特性
-                    var attrs = memberInfo[0].GetCustomAttributes(typeof(DescriptionAttribute), false);
-
-                    if (attrs != null && attrs.Count() > 0)
+                    var attributes = members[0].GetCustomAttributes(typeof(DescriptionAttribute), false);
+                    if (attributes != null)
                     {
-                        // 返回 Description 特性的值
-                        return ((DescriptionAttribute)attrs.ToList()[0]).Description;
+                        foreach (var attribute in attributes)
+                            return ((DescriptionAttribute)attribute).Description;
                     }
                 }
+                return enumValue.ToString();
             }
-            return value.ToString();
+            return value == null ? "" : value.ToString();
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, string language)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException();
         }
     }
 }

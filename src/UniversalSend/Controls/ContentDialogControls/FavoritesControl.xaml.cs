@@ -1,23 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System;
 using System.Threading.Tasks;
 using UniversalSend.Models;
 using UniversalSend.Models.Data;
+using UniversalSend.Models.Protocol;
 using UniversalSend.Models.Tasks;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
-
-//https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
 namespace UniversalSend.Controls.ContentDialogControls
 {
@@ -25,7 +13,13 @@ namespace UniversalSend.Controls.ContentDialogControls
     {
         public FavoritesControl()
         {
-            this.InitializeComponent();
+            InitializeComponent();
+            BindFavorites();
+        }
+
+        private void BindFavorites()
+        {
+            FavoritesListView.ItemsSource = null;
             FavoritesListView.ItemsSource = FavoriteManager.Favorites;
         }
 
@@ -37,28 +31,43 @@ namespace UniversalSend.Controls.ContentDialogControls
         private async void AddButton_Click(object sender, RoutedEventArgs e)
         {
             await ProgramData.ContentDialogManager.ShowContentDialogAsync(new EditFavoriteItemControl());
+            BindFavorites();
         }
 
         private async void FavoritesListView_ItemClick(object sender, ItemClickEventArgs e)
         {
-            await ListViewItemClickAsync((Favorite)e.ClickedItem);
+            await ListViewItemClickAsync(e.ClickedItem as Favorite);
         }
 
-        async Task ListViewItemClickAsync(Favorite item)
+        private async Task ListViewItemClickAsync(Favorite item)
         {
+            if (item == null)
+                return;
             if (SendTaskManager.SendTasks.Count == 0)
             {
                 await MessageDialogManager.EmptySendTaskAsync();
                 return;
             }
+            var port = item.Port > 0 && item.Port <= 65535
+                ? (int)item.Port
+                : ProtocolConstants.DefaultPort;
             FindDeviceProgressBar.Visibility = Visibility.Visible;
-            Device device = await DeviceManager.FindDeviceByIPAsync(item.IPAddr);
-            FindDeviceProgressBar.Visibility = Visibility.Collapsed;
+            MessageTextBlock.Visibility = Visibility.Collapsed;
+            Device device = null;
+            try
+            {
+                device = await DeviceManager.FindDeviceByIPAsync(item.IPAddr, port);
+            }
+            finally
+            {
+                FindDeviceProgressBar.Visibility = Visibility.Collapsed;
+            }
             if (device == null)
             {
                 MessageTextBlock.Visibility = Visibility.Visible;
                 MessageTextBlock.Text = $"未能找到设备：{item.DeviceName}({item.IPAddr})";
-            }else
+            }
+            else
             {
                 SendManager.SendPreparedEvent(device);
                 ProgramData.ContentDialogManager.HideContentDialog();
@@ -67,8 +76,9 @@ namespace UniversalSend.Controls.ContentDialogControls
 
         private async void EditButton_Click(object sender, RoutedEventArgs e)
         {
-            Favorite favorite = ((Button)sender).DataContext as Favorite;
+            var favorite = ((Button)sender).DataContext as Favorite;
             await ProgramData.ContentDialogManager.ShowContentDialogAsync(new EditFavoriteItemControl(favorite));
+            BindFavorites();
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Security.Cryptography;
 
 namespace UniversalSend.Models.Protocol
@@ -13,16 +12,6 @@ namespace UniversalSend.Models.Protocol
             using (var algorithm = SHA256.Create())
             {
                 return ToHexString(algorithm.ComputeHash(data), false);
-            }
-        }
-
-        public static string Sha256Hex(Stream input)
-        {
-            if (input == null)
-                throw new ArgumentNullException(nameof(input));
-            using (var algorithm = SHA256.Create())
-            {
-                return ToHexString(algorithm.ComputeHash(input), false);
             }
         }
 

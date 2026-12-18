@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using UniversalSend.Controls;
 using UniversalSend.Models;
@@ -15,49 +16,73 @@ namespace UniversalSend.Views
 {
     public sealed partial class FileSendingPage : Page
     {
-        Device Device { get; set; }
+        private Device Device { get; set; }
+
+        private CancellationTokenSource _pageCts;
+        private bool _isActive;
 
         public FileSendingPage()
         {
-            this.InitializeComponent();
+            InitializeComponent();
         }
 
-        protected override async void OnNavigatedTo(NavigationEventArgs e)
+        protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
-            Device = (Device)e.Parameter;
+            Device = e.Parameter as Device;
+            _isActive = true;
+            _pageCts = new CancellationTokenSource();
             SendManager.SendStateChanged += SendManager_SendStateChanged;
             UpdateUI();
             MainProgressBar.Maximum = 100;
-            await StartTaskAsync();
+            _ = StartTaskAsync();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            _isActive = false;
+            if (_pageCts != null)
+            {
+                try { _pageCts.Cancel(); } catch { }
+            }
             SendManager.SendStateChanged -= SendManager_SendStateChanged;
             base.OnNavigatedFrom(e);
         }
 
-        async Task StartTaskAsync()
+        private async Task StartTaskAsync()
         {
+            if (Device == null)
+            {
+                PrepareLabel.Text = "缺少目标设备信息。";
+                return;
+            }
             LocalDeviceGrid.Children.Add(new DeviceItemControl(ProgramData.LocalDevice));
             ReceiveDeviceGrid.Children.Add(new DeviceItemControl(Device));
             string pin = null;
             var pinAttempts = 0;
             while (true)
             {
+                if (!_isActive)
+                    return;
                 try
                 {
-                    var accepted = await SendTaskManager.SendSendRequestAsync(Device, pin);
+                    var accepted = await SendTaskManager.SendSendRequestAsync(Device, pin, _pageCts.Token);
                     if (!accepted)
                     {
-                        PrepareLabel.Text = "接收方没有接受任何文件。";
+                        if (_isActive)
+                            PrepareLabel.Text = "接收方没有接受任何文件。";
                         return;
                     }
                     break;
                 }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
                 catch (LocalSendException ex)
                 {
+                    if (!_isActive)
+                        return;
                     if (ex.StatusCode == 401)
                     {
                         if (pinAttempts >= 3)
@@ -66,6 +91,8 @@ namespace UniversalSend.Views
                             return;
                         }
                         var entered = await PromptPinAsync(ex.ServerMessage);
+                        if (!_isActive)
+                            return;
                         if (entered == null)
                         {
                             PrepareLabel.Text = "已取消发送。";
@@ -87,14 +114,23 @@ namespace UniversalSend.Views
                 }
                 catch (Exception ex)
                 {
-                    PrepareLabel.Text = "无法连接接收方：" + ex.Message;
+                    if (_isActive)
+                        PrepareLabel.Text = "无法连接接收方：" + ex.Message;
                     return;
                 }
+            }
+
+            if (!_isActive)
+            {
+                // The receiver may have accepted the prepare request just as the user left.
+                // Run the cancelled send path so the receiver's session is released.
+                await SendTaskManager.SendSendTasksAsync(_pageCts.Token);
+                return;
             }
             PrepareControls.Visibility = Visibility.Collapsed;
             SendingControls.Visibility = Visibility.Visible;
             UpdateUI();
-            await SendTaskManager.SendSendTasksAsync(Device);
+            await SendTaskManager.SendSendTasksAsync(_pageCts.Token);
         }
 
         private async Task<string> PromptPinAsync(string serverMessage)
@@ -124,6 +160,8 @@ namespace UniversalSend.Views
 
         private async void SendManager_SendStateChanged(object sender, EventArgs e)
         {
+            if (!_isActive)
+                return;
             try
             {
                 await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdateUI);
@@ -131,19 +169,19 @@ namespace UniversalSend.Views
             catch { }
         }
 
-        void UpdateUI()
+        private void UpdateUI()
         {
             var tasks = SendTaskManager.SendTasks;
             FileSendingListView.ItemsSource = null;
             FileSendingListView.ItemsSource = tasks;
             var total = tasks.Count;
-            var done = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Done);
-            var errors = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Error);
-            var canceled = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Canceled);
+            var done = tasks.Count(task => task.TaskState == SendTask.SendTaskStates.Done);
+            var errors = tasks.Count(task => task.TaskState == SendTask.SendTaskStates.Error);
+            var canceled = tasks.Count(task => task.TaskState == SendTask.SendTaskStates.Canceled);
             var terminal = tasks.Count(task =>
-                task.TaskState == SendTask.ReceiveTaskStates.Done ||
-                task.TaskState == SendTask.ReceiveTaskStates.Error ||
-                task.TaskState == SendTask.ReceiveTaskStates.Canceled);
+                task.TaskState == SendTask.SendTaskStates.Done ||
+                task.TaskState == SendTask.SendTaskStates.Error ||
+                task.TaskState == SendTask.SendTaskStates.Canceled);
             MainProgressBar.Maximum = 100;
             MainProgressBar.Value = total == 0 ? 0 : tasks.Average(task => task.TransferProgress);
             MainProgressBar.ShowError = terminal == total && total > 0 && done != total && canceled == 0;
@@ -158,6 +196,7 @@ namespace UniversalSend.Views
             }
             else if (terminal < total)
             {
+                PageHeader.Text = "正在发送文件……";
                 ProgressBarLabel.Text = $"已完成 {done}/{total}";
             }
             else if (done == total)
@@ -187,6 +226,10 @@ namespace UniversalSend.Views
                 CancelButton.IsEnabled = false;
                 SendTaskManager.CancelSending();
                 return;
+            }
+            if (_pageCts != null)
+            {
+                try { _pageCts.Cancel(); } catch { }
             }
             if (Frame.CanGoBack)
                 Frame.GoBack();

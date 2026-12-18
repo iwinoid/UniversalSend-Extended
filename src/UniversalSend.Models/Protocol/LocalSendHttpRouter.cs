@@ -11,7 +11,6 @@ namespace UniversalSend.Models.Protocol
     {
         Accept,
         Reject,
-        Cancel,
     }
 
     public sealed class IncomingUploadDecision
@@ -33,10 +32,6 @@ namespace UniversalSend.Models.Protocol
             return new IncomingUploadDecision { Kind = IncomingUploadDecisionKind.Reject };
         }
 
-        public static IncomingUploadDecision Cancel()
-        {
-            return new IncomingUploadDecision { Kind = IncomingUploadDecisionKind.Cancel };
-        }
     }
 
     /// <summary>Open temporary output for one accepted upload. Commit publishes the file.</summary>
@@ -68,6 +63,12 @@ namespace UniversalSend.Models.Protocol
         public const int MaxRegisterBodyBytes = 64 * 1024;
         public const int MaxPrepareUploadBodyBytes = 64 * 1024 * 1024;
 
+        private const string InfoPath = ProtocolConstants.ApiPrefix + "info";
+        private const string RegisterPath = ProtocolConstants.ApiPrefix + "register";
+        private const string PrepareUploadPath = ProtocolConstants.ApiPrefix + "prepare-upload";
+        private const string UploadPath = ProtocolConstants.ApiPrefix + "upload";
+        private const string CancelPath = ProtocolConstants.ApiPrefix + "cancel";
+
         private readonly ReceiveSessionManager _sessions;
         private readonly ILocalSendHost _host;
 
@@ -84,15 +85,15 @@ namespace UniversalSend.Models.Protocol
             if (request == null) throw new ArgumentNullException(nameof(request));
             switch (request.Path)
             {
-                case "/api/localsend/v2/info":
+                case InfoPath:
                     return await HandleInfoAsync(request, cancellationToken).ConfigureAwait(false);
-                case "/api/localsend/v2/register":
+                case RegisterPath:
                     return await HandleRegisterAsync(request, cancellationToken).ConfigureAwait(false);
-                case "/api/localsend/v2/prepare-upload":
+                case PrepareUploadPath:
                     return await HandlePrepareUploadAsync(request, cancellationToken).ConfigureAwait(false);
-                case "/api/localsend/v2/upload":
+                case UploadPath:
                     return await HandleUploadAsync(request, cancellationToken).ConfigureAwait(false);
-                case "/api/localsend/v2/cancel":
+                case CancelPath:
                     return HandleCancel(request);
                 default:
                     return HttpWireResponse.Error(404, "Not found");
@@ -127,7 +128,7 @@ namespace UniversalSend.Models.Protocol
             if (!IsValidRegistration(dto))
                 return HttpWireResponse.Error(400, "Invalid register payload");
 
-            if (IsPeerCertificateConsistent(request, dto.Fingerprint))
+            if (IsPeerCertificateConsistent(request.IsTls, request.PeerCertificateFingerprint, dto.Fingerprint))
             {
                 try
                 {
@@ -162,7 +163,7 @@ namespace UniversalSend.Models.Protocol
             }
             if (dto == null || !IsValidRegistration(dto.Info))
                 return HttpWireResponse.Error(400, "Invalid prepare-upload payload");
-            if (!IsPeerCertificateConsistent(request, dto.Info.Fingerprint))
+            if (!IsPeerCertificateConsistent(request.IsTls, request.PeerCertificateFingerprint, dto.Info.Fingerprint))
                 return HttpWireResponse.Error(403, "Fingerprint does not match the client certificate");
 
             string pin = null;
@@ -233,11 +234,6 @@ namespace UniversalSend.Models.Protocol
                         return HttpWireResponse.Empty(204);
                     return HttpWireResponse.Error(accepted.StatusCode, accepted.Message ?? "Rejected");
                 }
-                if (decision.Kind == IncomingUploadDecisionKind.Cancel)
-                {
-                    _sessions.AbandonPreparedUpload(pending.SessionId);
-                    return HttpWireResponse.Error(403, "Cancelled by sender");
-                }
                 _sessions.DeclinePreparedUpload(pending.SessionId);
                 return HttpWireResponse.Error(403, "Rejected");
             }
@@ -257,6 +253,11 @@ namespace UniversalSend.Models.Protocol
                 return HttpWireResponse.Error(reserved.StatusCode, reserved.Message);
 
             var reservation = reserved.Reservation;
+            if (request.Body.Length.HasValue && request.Body.Length.Value > reservation.ExpectedSize)
+            {
+                return await FailUploadAsync(reservation, null, 413, "Payload too large", CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
             IUploadFileTarget target = null;
             try
             {
@@ -265,7 +266,7 @@ namespace UniversalSend.Models.Protocol
                     throw new IOException("No upload target");
                 var progress = new HostProgress(_host, reservation);
                 var transfer = await StreamTransfer.CopyAndHashAsync(request.Body.Stream, target.Content,
-                    progress, cancellationToken).ConfigureAwait(false);
+                    progress, cancellationToken, reservation.ExpectedSize).ConfigureAwait(false);
                 var finish = _sessions.FinishUpload(reservation, transfer.BytesTransferred, transfer.Sha256Hex);
                 if (finish.StatusCode != 200)
                 {
@@ -296,23 +297,22 @@ namespace UniversalSend.Models.Protocol
                     .ConfigureAwait(false);
                 return HttpWireResponse.Empty(200);
             }
-            catch (HttpWireException)
+            catch (HttpWireException ex)
             {
-                await SafeAbortAsync(target).ConfigureAwait(false);
-                _sessions.AbortUpload(reservation);
+                await FailUploadAsync(reservation, target, ex.StatusCode, ex.Message, CancellationToken.None)
+                    .ConfigureAwait(false);
                 throw;
             }
             catch (OperationCanceledException)
             {
-                await SafeAbortAsync(target).ConfigureAwait(false);
-                _sessions.AbortUpload(reservation);
+                await FailUploadAsync(reservation, target, 500, "Upload aborted", CancellationToken.None)
+                    .ConfigureAwait(false);
                 throw;
             }
             catch
             {
-                await SafeAbortAsync(target).ConfigureAwait(false);
-                _sessions.AbortUpload(reservation);
-                return HttpWireResponse.Error(500, "Failed to save file");
+                return await FailUploadAsync(reservation, target, 500, "Failed to save file", CancellationToken.None)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -354,12 +354,16 @@ namespace UniversalSend.Models.Protocol
                     string.Equals(dto.Protocol, "https", StringComparison.OrdinalIgnoreCase));
         }
 
-        private static bool IsPeerCertificateConsistent(HttpWireRequest request, string claimedFingerprint)
+        /// <summary>
+        /// Plain HTTP has only the self-reported fingerprint. A TLS connection must present a client
+        /// certificate whose SHA-256 matches the fingerprint the peer claims in its payload.
+        /// </summary>
+        public static bool IsPeerCertificateConsistent(bool isTls, string peerFingerprint, string claimedFingerprint)
         {
-            var peerFingerprint = request.PeerCertificateFingerprint;
-            if (string.IsNullOrEmpty(peerFingerprint))
-                return true; // Plain HTTP has no TLS peer identity; disclosed fingerprint is self-reported.
-            return !string.IsNullOrEmpty(claimedFingerprint) &&
+            if (!isTls)
+                return true;
+            return !string.IsNullOrEmpty(peerFingerprint) &&
+                   !string.IsNullOrEmpty(claimedFingerprint) &&
                    string.Equals(peerFingerprint, claimedFingerprint, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -375,6 +379,22 @@ namespace UniversalSend.Models.Protocol
             if (target == null)
                 return;
             try { await target.AbortAsync().ConfigureAwait(false); } catch { }
+        }
+
+        private async Task<HttpWireResponse> FailUploadAsync(UploadReservation reservation,
+            IUploadFileTarget target, int statusCode, string message, CancellationToken cancellationToken)
+        {
+            await SafeAbortAsync(target).ConfigureAwait(false);
+            _sessions.AbortUpload(reservation);
+            var finish = new UploadFinishResult
+            {
+                StatusCode = statusCode,
+                Message = message,
+                FileStatus = ReceiveSessionManager.UploadFileStatus.Failed,
+            };
+            await NotifyFinishedAsync(reservation, finish, target == null ? null : target.SavedFileName,
+                cancellationToken).ConfigureAwait(false);
+            return HttpWireResponse.Error(statusCode, message);
         }
 
         private async Task NotifyFinishedAsync(UploadReservation reservation, UploadFinishResult finish,

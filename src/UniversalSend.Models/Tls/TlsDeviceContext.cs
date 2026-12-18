@@ -11,9 +11,9 @@ using Windows.Storage;
 namespace UniversalSend.Models.Tls
 {
     /// <summary>
-    /// Persistent per-device TLS identity. The PFX is generated once (RSA-2048, self-signed),
-    /// stored in the app's LocalFolder, and reused for both the SslStream server and the WinRT
-    /// client certificate. No private key is embedded in the package or logs.
+    /// Persistent per-device TLS identity. The PFX (RSA-2048, self-signed) is stored in the app's
+    /// LocalFolder and reused for both the SslStream server and the WinRT client certificate.
+    /// No private key is embedded in the package or logs.
     /// </summary>
     internal static class TlsDeviceContext
     {
@@ -58,8 +58,9 @@ namespace UniversalSend.Models.Tls
                 if (file != null)
                     pfx = await ReadBytesAsync(file).ConfigureAwait(false);
             }
-            catch
+            catch (Exception ex)
             {
+                RuntimeLog.Write("TLS identity read failed: " + ex.GetType().Name + ": " + ex.Message);
                 pfx = null;
             }
 
@@ -77,8 +78,9 @@ namespace UniversalSend.Models.Tls
                     else
                         certificate = null;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    RuntimeLog.Write("TLS identity load failed: " + ex.GetType().Name + ": " + ex.Message);
                     certificate = null;
                 }
             }

@@ -71,6 +71,7 @@ namespace UniversalSend.Models.Protocol
         public string FileId { get; internal set; }
         public string Token { get; internal set; }
         public string PeerIp { get; internal set; }
+        public RegisterRequestDto Sender { get; internal set; }
         public long ExpectedSize { get; internal set; }
         public string ExpectedSha256 { get; internal set; }
         public FileDto File { get; internal set; }
@@ -91,6 +92,10 @@ namespace UniversalSend.Models.Protocol
     /// </summary>
     public sealed class ReceiveSessionManager
     {
+        private const int TokenBytes = 16;
+        private const int MaxPinAttempts = 3;
+        private const int MaxChecksumAttempts = 3;
+
         public enum UploadFileStatus
         {
             Pending,
@@ -119,6 +124,7 @@ namespace UniversalSend.Models.Protocol
         {
             public string SessionId;
             public string PeerIp;
+            public RegisterRequestDto Sender;
             public Dictionary<string, ActiveFile> Files;
         }
 
@@ -172,7 +178,7 @@ namespace UniversalSend.Models.Protocol
                 if (_pending != null || _active != null)
                     return PrepareUploadStartResult.Error(409, "Blocked by another session");
 
-                var sessionId = ProtocolCrypto.CreateRandomToken(16);
+                var sessionId = ProtocolCrypto.CreateRandomToken(TokenBytes);
                 var files = request.Files.ToDictionary(pair => pair.Key, pair => pair.Value);
                 _pending = new PendingState
                 {
@@ -206,7 +212,7 @@ namespace UniversalSend.Models.Protocol
                     files[pair.Key] = new ActiveFile
                     {
                         Dto = pair.Value,
-                        Token = ProtocolCrypto.CreateRandomToken(16),
+                        Token = ProtocolCrypto.CreateRandomToken(TokenBytes),
                         Status = UploadFileStatus.Pending,
                     };
                 }
@@ -220,6 +226,7 @@ namespace UniversalSend.Models.Protocol
                 {
                     SessionId = pending.SessionId,
                     PeerIp = pending.PeerIp,
+                    Sender = pending.Sender,
                     Files = files,
                 };
                 var tokens = files.ToDictionary(pair => pair.Key, pair => pair.Value.Token);
@@ -300,6 +307,7 @@ namespace UniversalSend.Models.Protocol
                         FileId = fileId,
                         Token = file.Token,
                         PeerIp = _active.PeerIp,
+                        Sender = _active.Sender,
                         ExpectedSize = file.Dto.Size,
                         ExpectedSha256 = file.Dto.Sha256,
                         File = file.Dto,
@@ -328,7 +336,7 @@ namespace UniversalSend.Models.Protocol
                     !string.Equals(file.Dto.Sha256, computedSha256, StringComparison.OrdinalIgnoreCase))
                 {
                     file.Attempts++;
-                    file.Status = file.Attempts >= 3 ? UploadFileStatus.Failed : UploadFileStatus.Pending;
+                    file.Status = file.Attempts >= MaxChecksumAttempts ? UploadFileStatus.Failed : UploadFileStatus.Pending;
                     ClearSlotIfFinishedLocked();
                     return new UploadFinishResult { StatusCode = 422, Message = "Checksum mismatch", FileStatus = file.Status };
                 }
@@ -393,7 +401,7 @@ namespace UniversalSend.Models.Protocol
                 return null;
             int count;
             _pinAttempts.TryGetValue(peerIp, out count);
-            if (count >= 3)
+            if (count >= MaxPinAttempts)
                 return PrepareUploadStartResult.Error(429, "Too many requests");
             if (pin == null)
                 return PrepareUploadStartResult.Error(401, "PIN required");

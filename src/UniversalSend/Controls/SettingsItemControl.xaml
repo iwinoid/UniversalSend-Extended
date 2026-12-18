@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="UniversalSend.Controls.SettingsItemControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -15,7 +15,7 @@
             <RowDefinition Height="auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
-        <TextBlock Name="HeaderTestBlock" Margin="0,0,0,4" Text="{x:Bind Header,Mode=OneWay}" Style="{ThemeResource BodyTextBlockStyle}"/>
+        <TextBlock Name="HeaderTestBlock" Margin="0,0,0,4" Text="{x:Bind Header}" Style="{ThemeResource BodyTextBlockStyle}"/>
         <Grid Grid.Row="1" Name="SettingControlGrid" Margin="0,0,0,8">
             
         </Grid>

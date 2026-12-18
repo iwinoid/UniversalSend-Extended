@@ -45,6 +45,8 @@ namespace UniversalSend.Models.Protocol
     /// <summary>Sender side of stable LocalSend v2.2 over HTTP(S) via HttpClient.</summary>
     public sealed class LocalSendV2Client : ILocalSendV2Client
     {
+        private const int MaxResponseBodyBytes = 1024 * 1024;
+
         private readonly HttpClient _http;
 
         public LocalSendV2Client(HttpClient httpClient)
@@ -71,8 +73,8 @@ namespace UniversalSend.Models.Protocol
             using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
-                    throw await ReadErrorAsync(response).ConfigureAwait(false);
-                return await ReadJsonAsync<DeviceInfoDto>(response).ConfigureAwait(false);
+                    throw await ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
+                return await ReadJsonAsync<DeviceInfoDto>(response, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -84,8 +86,8 @@ namespace UniversalSend.Models.Protocol
             using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
-                    throw await ReadErrorAsync(response).ConfigureAwait(false);
-                return await ReadJsonAsync<DeviceInfoDto>(response).ConfigureAwait(false);
+                    throw await ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
+                return await ReadJsonAsync<DeviceInfoDto>(response, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -109,8 +111,8 @@ namespace UniversalSend.Models.Protocol
                 if (status == 204)
                     return null;
                 if (status != 200)
-                    throw await ReadErrorAsync(response).ConfigureAwait(false);
-                return await ReadJsonAsync<PrepareUploadResponseDto>(response).ConfigureAwait(false);
+                    throw await ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
+                return await ReadJsonAsync<PrepareUploadResponseDto>(response, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -141,7 +143,7 @@ namespace UniversalSend.Models.Protocol
                 using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
                 {
                     if ((int)response.StatusCode != 200)
-                        throw await ReadErrorAsync(response).ConfigureAwait(false);
+                        throw await ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -160,7 +162,7 @@ namespace UniversalSend.Models.Protocol
             using (var response = await SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 if ((int)response.StatusCode != 200)
-                    throw await ReadErrorAsync(response).ConfigureAwait(false);
+                    throw await ReadErrorAsync(response, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -214,9 +216,9 @@ namespace UniversalSend.Models.Protocol
             }
         }
 
-        private static async Task<T> ReadJsonAsync<T>(HttpResponseMessage response)
+        private static async Task<T> ReadJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         {
-            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            var bytes = await ReadBoundedBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
             var body = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
             try
             {
@@ -235,14 +237,15 @@ namespace UniversalSend.Models.Protocol
             }
         }
 
-        private static async Task<LocalSendException> ReadErrorAsync(HttpResponseMessage response)
+        private static async Task<LocalSendException> ReadErrorAsync(HttpResponseMessage response,
+            CancellationToken cancellationToken)
         {
             string body = "";
             try
             {
                 if (response.Content != null)
                 {
-                    var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    var bytes = await ReadBoundedBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
                     body = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
                 }
             }
@@ -266,6 +269,27 @@ namespace UniversalSend.Models.Protocol
             if (string.IsNullOrWhiteSpace(message))
                 message = response.ReasonPhrase ?? "";
             return new LocalSendException((int)response.StatusCode, message);
+        }
+
+        private static async Task<byte[]> ReadBoundedBodyAsync(HttpContent content, CancellationToken cancellationToken)
+        {
+            if (content == null)
+                return Array.Empty<byte>();
+            using (var source = await content.ReadAsStreamAsync().ConfigureAwait(false))
+            using (var target = new MemoryStream())
+            {
+                var buffer = new byte[8192];
+                while (true)
+                {
+                    var read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
+                    if (read == 0)
+                        break;
+                    if (read > MaxResponseBodyBytes - target.Length)
+                        throw new LocalSendException(LocalSendException.InvalidResponseCode, "Response body too large");
+                    target.Write(buffer, 0, read);
+                }
+                return target.ToArray();
+            }
         }
 
         private sealed class ProgressReadStream : Stream

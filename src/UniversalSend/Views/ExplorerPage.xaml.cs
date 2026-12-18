@@ -1,129 +1,140 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Diagnostics;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
-using Windows.Storage.Pickers.Provider;
+using System.Text;
+using System.Threading.Tasks;
+using UniversalSend.Controls.ContentDialogControls;
+using UniversalSend.Models;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
+using Windows.Storage.Pickers.Provider;
+using Windows.System;
+using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
-using System.Threading.Tasks;
-using UniversalSend.Models;
-using System.Diagnostics;
-using UniversalSend.Controls.ContentDialogControls;
-using Windows.UI;
-using Windows.System;
-using Windows.ApplicationModel.DataTransfer;
-
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
 
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class ExplorerPage : Page
     {
+        private enum ViewMode
+        {
+            List,
+            Grid,
+        }
 
+        private readonly ContentDialogManager _contentDialogManager = new ContentDialogManager();
+        private readonly List<StorageFolder> _folderStack = new List<StorageFolder>();
+        private readonly List<ViewStorageItem> _viewItems = new List<ViewStorageItem>();
+        private HashSet<string> _allowedFileTypes;
+        private FileOpenPickerUI _fileOpenPickerUI;
+        private FileSavePickerUI _fileSavePickerUI;
+        private IStorageItem _rightTabedItem;
+        private IStorageItem _clipboardItem;
+        private bool _cutMode;
+        private ViewMode _currentViewMode = ViewMode.Grid;
 
         public ExplorerPage()
         {
-            this.InitializeComponent();
-            string ViewMode = Settings.GetSettingContentAsString(Settings.ExplorerPage_ViewMode);
-            if (ViewMode == "List")
-                CurrentViewMode = ExplorerPage.ViewMode.List;
-            else
-                CurrentViewMode = ExplorerPage.ViewMode.Grid;
-            UpdateViewMode();
+            InitializeComponent();
+            var savedMode = Settings.GetSettingContentAsString(Settings.ExplorerPage_ViewMode);
+            _currentViewMode = string.Equals(savedMode, "List", StringComparison.OrdinalIgnoreCase)
+                ? ViewMode.List
+                : ViewMode.Grid;
+            ApplyViewMode();
         }
-
-        ContentDialogManager ContentDialogManager { get; set; } = new ContentDialogManager();
-
-        FileOpenPickerUI fileOpenPickerUI;
-
-        FileSavePickerUI fileSavePickerUI;
-
-        List<StorageFolder> folderStack = new List<StorageFolder>();
-
-        List<string> AllowedFileTypes;
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
-            Settings.InitUserSettings();
-            UpdateViewMode();
-            if (e.Parameter is FileOpenPickerUI)
+            base.OnNavigatedTo(e);
+            var openPicker = e.Parameter as FileOpenPickerUI;
+            if (openPicker != null)
             {
-                // 获取参数
-                fileOpenPickerUI = e.Parameter as FileOpenPickerUI;
-                // 获取本地文件列表
-                AllowedFileTypes = fileOpenPickerUI.AllowedFileTypes.ToList();
-
-
-
+                _fileOpenPickerUI = openPicker;
+                _allowedFileTypes = new HashSet<string>(openPicker.AllowedFileTypes, StringComparer.OrdinalIgnoreCase);
             }
-            else if(e.Parameter is FileSavePickerUI)
+            var savePicker = e.Parameter as FileSavePickerUI;
+            if (savePicker != null)
             {
-                fileSavePickerUI = e.Parameter as FileSavePickerUI;
-                AllowedFileTypes = fileSavePickerUI.AllowedFileTypes.ToList();
-                fileSavePickerUI.TargetFileRequested += FileSavePickerUI_TargetFileRequested;
+                _fileSavePickerUI = savePicker;
+                _allowedFileTypes = new HashSet<string>(savePicker.AllowedFileTypes, StringComparer.OrdinalIgnoreCase);
+                savePicker.TargetFileRequested += FileSavePickerUI_TargetFileRequested;
             }
-            //List<IStorageItem> items = (await (await StorageHelper.GetReceiveStoageFolderAsync()).GetItemsAsync()).ToList();
-            await UpdateViewAsync(await StorageHelper.GetReceiveStoageFolderAsync());
+            await UpdateViewAsync(await GetInitialFolderAsync());
         }
 
-        List<ViewStorageItem> viewItems = new List<ViewStorageItem>();
-
-        async Task UpdateViewAsync(StorageFolder folder)
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            if (_fileSavePickerUI != null)
+                _fileSavePickerUI.TargetFileRequested -= FileSavePickerUI_TargetFileRequested;
+            base.OnNavigatedFrom(e);
+        }
+
+        private static async Task<StorageFolder> GetInitialFolderAsync()
+        {
+            return await StorageHelper.GetReceiveStorageFolderAsync() ?? ApplicationData.Current.LocalFolder;
+        }
+
+        private async Task<StorageFolder> GetCurrentFolderAsync()
+        {
+            if (_folderStack.Count > 0)
+                return _folderStack[_folderStack.Count - 1];
+            return await GetInitialFolderAsync();
+        }
+
+        private async Task UpdateViewAsync(StorageFolder folder)
+        {
+            if (folder == null)
+                return;
             LoadingProgressBar.Visibility = Visibility.Visible;
             lvFiles.IsEnabled = false;
-            UpdateFolderPathTextBlock();
-            List<IStorageItem> items = (await folder.GetItemsAsync()).ToList();
-            BackButton.IsEnabled = folderStack.Count > 0 ? true : false;
-
-            viewItems = new List<ViewStorageItem>();
-            EmptyFolderTip.Visibility = Visibility.Collapsed;
-            if (AllowedFileTypes == null || AllowedFileTypes.Contains("*"))
-                foreach (var item in items)
-                {
-                    viewItems.Add(new ViewStorageItem(item));
-                }
-            else
-                foreach (var item in items)
-                {
-                    if (item is StorageFile && !AllowedFileTypes.Contains(((StorageFile)item).FileType.ToLower()))
-                    {
-                        continue;
-                    }
-                    viewItems.Add(new ViewStorageItem(item));
-                }
-            if (viewItems.Count == 0)
+            BackButton.IsEnabled = _folderStack.Count > 0;
+            try
             {
+                var items = await folder.GetItemsAsync();
+                _viewItems.Clear();
+                foreach (var item in items)
+                {
+                    if (_allowedFileTypes != null && _allowedFileTypes.Count > 0 &&
+                        !_allowedFileTypes.Contains("*"))
+                    {
+                        var file = item as StorageFile;
+                        if (file != null && !_allowedFileTypes.Contains(file.FileType))
+                            continue;
+                    }
+                    _viewItems.Add(new ViewStorageItem(item));
+                }
+                EmptyFolderTip.Visibility = _viewItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                lvFiles.ItemsSource = null;
+                lvFiles.ItemsSource = _viewItems;
+                UpdateFolderPathTextBlock();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Explorer refresh failed: " + ex.Message);
+                _viewItems.Clear();
+                lvFiles.ItemsSource = null;
                 EmptyFolderTip.Visibility = Visibility.Visible;
             }
-
-            await Task.Delay(100);
-            lvFiles.ItemsSource = viewItems;
-            lvFiles.IsEnabled = true;
-            LoadingProgressBar.Visibility = Visibility.Collapsed;
+            finally
+            {
+                lvFiles.IsEnabled = true;
+                LoadingProgressBar.Visibility = Visibility.Collapsed;
+            }
         }
 
-        void UpdateViewMode()
+        private void ApplyViewMode()
         {
-            if (CurrentViewMode == ViewMode.List)
+            if (_currentViewMode == ViewMode.List)
             {
                 lvFiles.ItemTemplate = ListViewModeItemTemplate;
                 lvFiles.ItemContainerStyle = ListViewModeListViewItemStyle;
                 lvFiles.ItemsPanel = ListViewModeItemsPanelTemplate;
-                CurrentViewMode = ViewMode.Grid;
-                ViewModeButtonIcon.Glyph = "\uF0E2";
+                ViewModeButtonIcon.Glyph = "\uEA37";
                 ViewModeButton.Label = "网格视图";
             }
             else
@@ -131,507 +142,335 @@ namespace UniversalSend.Views
                 lvFiles.ItemTemplate = GridViewModeItemTemplate;
                 lvFiles.ItemContainerStyle = GridViewModeListViewItemStyle;
                 lvFiles.ItemsPanel = GridViewModeItemsPanelTemplate;
-                CurrentViewMode = ViewMode.List;
-                ViewModeButtonIcon.Glyph = "\uEA37";
+                ViewModeButtonIcon.Glyph = "\uF0E2";
                 ViewModeButton.Label = "列表视图";
             }
         }
 
-        void UpdateFolderPathTextBlock()
+        private void UpdateFolderPathTextBlock()
         {
-            string str = "根目录";
-            foreach(var item in folderStack)
-            {
-                str += $"/{item.Name}";
-            }
-            FolderPathTextBlock.Text = str;
+            var path = new StringBuilder("根目录");
+            foreach (var folder in _folderStack)
+                path.Append('/').Append(folder.Name);
+            FolderPathTextBlock.Text = path.ToString();
         }
 
         private async void FileSavePickerUI_TargetFileRequested(FileSavePickerUI sender, TargetFileRequestedEventArgs args)
         {
             var deferral = args.Request.GetDeferral();
-            StorageFolder folder = null;
-            if (folderStack.Count != 0)
-                folder = folderStack.Last();
-            else
-                folder = await StorageHelper.GetReceiveStoageFolderAsync();
-
             try
             {
-                // 在指定的地址新建一个没有任何内容的空白文件
-                StorageFile file = await folder.CreateFileAsync(sender.FileName, CreationCollisionOption.GenerateUniqueName);
-
-                // 设置 TargetFile，“自定义文件保存选取器”的调用端会收到此对象
-                args.Request.TargetFile = file;
+                var folder = await GetCurrentFolderAsync();
+                if (folder == null)
+                    throw new InvalidOperationException("No destination folder is available.");
+                args.Request.TargetFile = await folder.CreateFileAsync(
+                    sender.FileName, CreationCollisionOption.GenerateUniqueName);
             }
             catch (Exception ex)
             {
-                // 输出异常信息
-                Debug.WriteLine(ex.ToString());
+                Debug.WriteLine("Save picker target creation failed: " + ex);
             }
             finally
             {
-                // 完成异步操作
                 deferral.Complete();
             }
         }
 
         private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if(fileOpenPickerUI != null)
+            if (_fileOpenPickerUI == null)
+                return;
+            foreach (var removed in e.RemovedItems.OfType<ViewStorageItem>())
             {
-                // 移除列表
-                if (e.RemovedItems.Count > 0)
-                {
-                    if (fileOpenPickerUI.SelectionMode == FileSelectionMode.Multiple)
-                    {
-                        for (int i = 0; i < e.RemovedItems.Count; i++)
-                        {
-                            ViewStorageItem item = e.RemovedItems[i] as ViewStorageItem;
-                            // 移除前先判断是否存在目标项
-                            if (fileOpenPickerUI.ContainsFile(item.Name))
-                            {
-                                fileOpenPickerUI.RemoveFile(item.Name);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        ViewStorageItem item = e.RemovedItems[0] as ViewStorageItem;
-                        if (fileOpenPickerUI.ContainsFile(item.Name))
-                        {
-                            fileOpenPickerUI.RemoveFile(item.Name);
-                        }
-                    }
-                }
-
-                // 添加列表
-                if (e.AddedItems.Count > 0)
-                {
-                    // 如果是多选
-                    if (fileOpenPickerUI.SelectionMode == FileSelectionMode.Multiple)
-                    {
-                        for (int i = 0; i < e.AddedItems.Count; i++)
-                        {
-                            ViewStorageItem item = e.AddedItems[i] as ViewStorageItem;
-                            if (item.Item is StorageFile)
-                            {
-                                StorageFile file = (StorageFile)item.Item;
-                                if (fileOpenPickerUI.CanAddFile(file))
-                                {
-                                    fileOpenPickerUI.AddFile(item.Name, file);
-                                }
-                            }
-                            else if (item.Item is StorageFolder)
-                            {
-                                /*To-Do:进入子文件夹*/
-                            }
-                        }
-                    }
-                    else //如果是单选
-                    {
-                        ViewStorageItem item = e.AddedItems[0] as ViewStorageItem;
-                        if (item.Item is StorageFile)
-                        {
-                            StorageFile file = (StorageFile)item.Item;
-                            if (fileOpenPickerUI.CanAddFile(file))
-                            {
-                                fileOpenPickerUI.AddFile(item.Name, file);
-                            }
-                        }
-                        else if (item.Item is StorageFolder)
-                        {
-                            /*To-Do:进入子文件夹*/
-                        }
-
-                    }
-                }
-            }else if(fileSavePickerUI != null)
+                if (_fileOpenPickerUI.ContainsFile(removed.Name))
+                    _fileOpenPickerUI.RemoveFile(removed.Name);
+            }
+            foreach (var added in e.AddedItems.OfType<ViewStorageItem>())
             {
-                
-                //// 移除列表
-                //if (e.RemovedItems.Count > 0)
-                //{
-                //    if (fileSavePickerUI. == FileSelectionMode.Multiple)
-                //    {
-                //        for (int i = 0; i < e.RemovedItems.Count; i++)
-                //        {
-                //            ViewStorageItem item = e.RemovedItems[i] as ViewStorageItem;
-                //            // 移除前先判断是否存在目标项
-                //            if (fileSavePickerUI.ContainsFile(item.Name))
-                //            {
-                //                fileSavePickerUI.RemoveFile(item.Name);
-                //            }
-                //        }
-                //    }
-                //    else
-                //    {
-                //        ViewStorageItem item = e.RemovedItems[0] as ViewStorageItem;
-                //        if (fileSavePickerUI.ContainsFile(item.Name))
-                //        {
-                //            fileSavePickerUI.RemoveFile(item.Name);
-                //        }
-                //    }
-                //}
-
-                //// 添加列表
-                //if (e.AddedItems.Count > 0)
-                //{
-                //    // 如果是多选
-                //    if (fileSavePickerUI.SelectionMode == FileSelectionMode.Multiple)
-                //    {
-                //        for (int i = 0; i < e.AddedItems.Count; i++)
-                //        {
-                //            ViewStorageItem item = e.AddedItems[i] as ViewStorageItem;
-                //            if (item.Item is StorageFile)
-                //            {
-                //                StorageFile file = (StorageFile)item.Item;
-                //                if (fileSavePickerUI.CanAddFile(file))
-                //                {
-                //                    fileSavePickerUI.AddFile(item.Name, file);
-                //                }
-                //            }
-                //            else if (item.Item is StorageFolder)
-                //            {
-                //                /*To-Do:进入子文件夹*/
-                //            }
-                //        }
-                //    }
-                //    else //如果是单选
-                //    {
-                //        ViewStorageItem item = e.AddedItems[0] as ViewStorageItem;
-                //        if (item.Item is StorageFile)
-                //        {
-                //            StorageFile file = (StorageFile)item.Item;
-                //            if (fileSavePickerUI.CanAddFile(file))
-                //            {
-                //                fileSavePickerUI.AddFile(item.Name, file);
-                //            }
-                //        }
-                //        else if (item.Item is StorageFolder)
-                //        {
-                //            /*To-Do:进入子文件夹*/
-                //        }
-
-                //    }
-                //}
+                var file = added.Item as StorageFile;
+                if (file != null && _fileOpenPickerUI.CanAddFile(file))
+                    _fileOpenPickerUI.AddFile(added.Name, file);
             }
         }
 
         private async void lvFiles_ItemClick(object sender, ItemClickEventArgs e)
         {
-            ViewStorageItem item = e.ClickedItem as ViewStorageItem;
-            if (item.Item is StorageFolder)
+            var item = e.ClickedItem as ViewStorageItem;
+            if (item == null)
+                return;
+            var folder = item.Item as StorageFolder;
+            if (folder != null)
             {
-                StorageFolder folder = item.Item as StorageFolder;
-                folderStack.Add(folder);
+                _folderStack.Add(folder);
                 await UpdateViewAsync(folder);
+                return;
             }
-            else if(item.Item is StorageFile && fileOpenPickerUI == null && fileSavePickerUI == null)
-            {
-                await Launcher.LaunchFileAsync(((ViewStorageItem)e.ClickedItem).Item as StorageFile);
-            }
+            var file = item.Item as StorageFile;
+            if (file != null && _fileOpenPickerUI == null && _fileSavePickerUI == null)
+                await Launcher.LaunchFileAsync(file);
         }
 
         private async void BackButton_Click(object sender, RoutedEventArgs e)
         {
-            folderStack.Remove(folderStack.Last());
-            
-            await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
-            
-        }
-
-        public async Task<StorageFolder> GetFolderOfCurrentViewAsync()
-        {
-            if (folderStack.Count == 0)
-            {
-                return await StorageHelper.GetReceiveStoageFolderAsync();
-            }
-            StorageFolder folder = folderStack[folderStack.Count - 1];
-            return folder;
+            if (_folderStack.Count == 0)
+                return;
+            _folderStack.RemoveAt(_folderStack.Count - 1);
+            await UpdateViewAsync(await GetCurrentFolderAsync());
         }
 
         private async void HomeButton_Click(object sender, RoutedEventArgs e)
         {
-            folderStack.Clear();
-            await UpdateViewAsync(await StorageHelper.GetReceiveStoageFolderAsync());
+            _folderStack.Clear();
+            await UpdateViewAsync(await GetInitialFolderAsync());
         }
 
         private async void CreateFolderButton_Click(object sender, RoutedEventArgs e)
         {
-            CreateNewFolderControl control = new CreateNewFolderControl();
-            control.CancelButton.Click += (a, b) =>
-            {
-                ContentDialogManager.HideContentDialog();
-            };
+            var control = new CreateNewFolderControl();
+            control.CancelButton.Click += (a, b) => _contentDialogManager.HideContentDialog();
             control.OKButton.Click += async (a, b) =>
             {
-                if (StringHelper.IsValidFileName(control.NameTextBox.Text))
-                {
-                    StorageFolder folder = null;
-                    if (folderStack.Count != 0)
-                        folder = folderStack.Last();
-                    else
-                        folder = await StorageHelper.GetReceiveStoageFolderAsync();
-
-                    await folder.CreateFolderAsync(control.NameTextBox.Text);
-                    ContentDialogManager.HideContentDialog();
-                    await UpdateViewAsync(folder);
-                }
-                else
+                var name = (control.NameTextBox.Text ?? "").Trim();
+                if (!StringHelper.IsValidFileName(name))
                 {
                     control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                    return;
                 }
-
+                try
+                {
+                    var folder = await GetCurrentFolderAsync();
+                    if (await folder.TryGetItemAsync(name) != null)
+                    {
+                        control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                        return;
+                    }
+                    await folder.CreateFolderAsync(name);
+                    _contentDialogManager.HideContentDialog();
+                    await UpdateViewAsync(folder);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("Create folder failed: " + ex.Message);
+                    control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                }
             };
-            await ContentDialogManager.ShowContentDialogAsync(control);
+            await _contentDialogManager.ShowContentDialogAsync(control);
         }
-
-        //private void Flyout_Opened(object sender, object e)
-        //{
-        //    CreateFolderFlyoutGrid.Children.Clear();
-            
-        //    CreateNewFolderControl control = new CreateNewFolderControl();
-        //    control.OKButton.Click += async (a, b) =>
-        //    {
-        //        if (StringHelper.IsValidFileName(control.NameTextBox.Text))
-        //        {
-        //            StorageFolder folder = null;
-        //            if (folderStack.Count != 0)
-        //                folder = folderStack.Last();
-        //            else
-        //                folder = await StorageHelper.GetReceiveStoageFolderAsync();
-
-        //            await folder.CreateFolderAsync(control.NameTextBox.Text);
-        //            CreateFolderFlyout.Hide();
-        //            await UpdateViewAsync(folder);
-        //        }
-        //        else
-        //        {
-        //            control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
-        //        }
-
-        //    };
-        //    CreateFolderFlyoutGrid.Children.Add(control);
-            
-        //}
-
-        IStorageItem RightTabedItem = null;
 
         private void lvFiles_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            ViewStorageItem item = (e.OriginalSource as FrameworkElement).DataContext as ViewStorageItem;
-            if (item == null)
-                RightTabedItem = null;
-            else
-                RightTabedItem = item.Item;
+            SetContextTarget(e.OriginalSource as FrameworkElement);
+        }
+
+        private void lvFiles_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        {
+            SetContextTarget(args.OriginalSource as FrameworkElement);
+            if (_rightTabedItem == null && _clipboardItem == null)
+            {
+                args.Handled = true;
+                return;
+            }
+        }
+
+        private void SetContextTarget(FrameworkElement element)
+        {
+            var viewItem = element == null ? null : element.DataContext as ViewStorageItem;
+            _rightTabedItem = viewItem == null ? null : viewItem.Item;
         }
 
         private async void ListViewFlyout_Open_Click(object sender, RoutedEventArgs e)
         {
-            if (RightTabedItem is StorageFile)
+            var file = _rightTabedItem as StorageFile;
+            if (file != null)
             {
-                await Launcher.LaunchFileAsync((StorageFile)RightTabedItem);
+                await Launcher.LaunchFileAsync(file);
+                return;
             }
-            else if (RightTabedItem is StorageFolder)
+            var folder = _rightTabedItem as StorageFolder;
+            if (folder != null)
             {
-                StorageFolder folder = (StorageFolder)RightTabedItem;
-                folderStack.Add(folder);
+                _folderStack.Add(folder);
                 await UpdateViewAsync(folder);
             }
-            
         }
 
         private async void ListViewFlyout_OpenFilePath_Click(object sender, RoutedEventArgs e)
         {
-            if (RightTabedItem is StorageFile)
+            var file = _rightTabedItem as StorageFile;
+            if (file != null)
             {
-                StorageFile file = ((StorageFile)RightTabedItem);
-                string str = file.Path.Substring(0, file.Path.Length - file.Name.Length);
-                await Launcher.LaunchFolderPathAsync(str);
+                var folderPath = System.IO.Path.GetDirectoryName(file.Path);
+                if (!string.IsNullOrEmpty(folderPath))
+                    await Launcher.LaunchFolderPathAsync(folderPath);
+                return;
             }
-            else if (RightTabedItem is StorageFolder)
-            {
-
-                await Launcher.LaunchFolderAsync((StorageFolder)RightTabedItem);
-            }
+            var folder = _rightTabedItem as StorageFolder;
+            if (folder != null)
+                await Launcher.LaunchFolderAsync(folder);
         }
 
         private void ListViewFlyout_CopyFilePath_Click(object sender, RoutedEventArgs e)
         {
-            DataPackage dataPackage = new DataPackage();
-            if (RightTabedItem is StorageFile)
-            {
-                dataPackage.SetText(((StorageFile)RightTabedItem).Path);
-                Clipboard.SetContent(dataPackage);
-            }
-            else if (RightTabedItem is StorageFolder)
-            {
-                dataPackage.SetText(((StorageFolder)RightTabedItem).Path);
-                Clipboard.SetContent(dataPackage);
-            }
+            IStorageItem item = _rightTabedItem;
+            if (item == null)
+                return;
+            var dataPackage = new DataPackage();
+            dataPackage.SetText(item.Path);
+            Clipboard.SetContent(dataPackage);
         }
 
         private void ListViewFlyout_Opened(object sender, object e)
         {
-            if (RightTabedItem == null)
+            var hasItem = _rightTabedItem != null;
+            if (!hasItem && _clipboardItem == null)
             {
-                if (ClipboardItem == null)
-                    ListViewFlyout.Hide();
-                else
-                    ListViewFlyout_Open.Visibility = Visibility.Collapsed;
+                ListViewFlyout.Hide();
+                return;
             }
-            else
-            {
-                    ListViewFlyout_Open.Visibility = Visibility.Visible;
-            }
-            if (RightTabedItem is StorageFile)
-            {
+            ListViewFlyout_Open.Visibility = hasItem ? Visibility.Visible : Visibility.Collapsed;
+            ListViewFlyout_Paste.Visibility = _clipboardItem != null ? Visibility.Visible : Visibility.Collapsed;
+            if (_rightTabedItem is StorageFile)
                 ListViewFlyout_OpenFilePath.Text = "打开文件位置";
-            }
-            else if (RightTabedItem is StorageFolder)
-            {
+            else if (_rightTabedItem is StorageFolder)
                 ListViewFlyout_OpenFilePath.Text = "打开文件夹位置";
-            }
-
-            if (ClipboardItem == null)
-            {
-                ListViewFlyout_Paste.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                ListViewFlyout_Paste.Visibility = Visibility.Visible;
-            }
         }
 
         private void ListViewFlyout_Cut_Click(object sender, RoutedEventArgs e)
         {
-            CutMode = true;
-            ClipboardItem = RightTabedItem;
+            _cutMode = true;
+            _clipboardItem = _rightTabedItem;
         }
-
-        IStorageItem ClipboardItem { get; set; }
-
-        bool CutMode = false;
 
         private void ListViewFlyout_Copy_Click(object sender, RoutedEventArgs e)
         {
-            CutMode = false;
-            ClipboardItem = RightTabedItem;
+            _cutMode = false;
+            _clipboardItem = _rightTabedItem;
         }
 
         private async void ListViewFlyout_Paste_Click(object sender, RoutedEventArgs e)
         {
-            StorageFolder currentFolder = await GetFolderOfCurrentViewAsync();
-            if (ClipboardItem is StorageFile)
+            if (_clipboardItem == null)
+                return;
+            try
             {
-                StorageFile file = (StorageFile)ClipboardItem;
-                if (CutMode)
+                var currentFolder = await GetCurrentFolderAsync();
+                var file = _clipboardItem as StorageFile;
+                if (file == null)
                 {
-                    await file.MoveAsync(currentFolder);
+                    await MessageDialogManager.ShowUnsupportedFolderPasteAsync();
+                    return;
+                }
+                var option = NameCollisionOption.GenerateUniqueName;
+                if (_cutMode)
+                {
+                    await file.MoveAsync(currentFolder, file.Name, option);
+                    _clipboardItem = null;
+                    _cutMode = false;
                 }
                 else
                 {
-                    await file.CopyAsync(currentFolder);
+                    await file.CopyAsync(currentFolder, file.Name, option);
                 }
-                await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
+                await UpdateViewAsync(await GetCurrentFolderAsync());
             }
-            else
+            catch (Exception ex)
             {
-                ContentDialog contentDialog = new ContentDialog();
-                contentDialog.CloseButtonText = "关闭";
-                contentDialog.Title = $"不支持的操作";
-                contentDialog.Content = "文件夹暂不支持剪切与复制操作";
-                await contentDialog.ShowAsync();
+                Debug.WriteLine("Paste failed: " + ex.Message);
             }
         }
 
         private async void ListViewFlyout_Delete_Click(object sender, RoutedEventArgs e)
         {
-            ContentDialog contentDialog = new ContentDialog();
-            contentDialog.Title = $"确定要删除项目“{RightTabedItem.Name}”吗？";
-            contentDialog.PrimaryButtonText = "否";
-            contentDialog.SecondaryButtonText = "是";
-            var result = await contentDialog.ShowAsync();
-            if (result == ContentDialogResult.Secondary)
+            if (_rightTabedItem == null)
+                return;
+            var dialog = new ContentDialog
             {
-                if (RightTabedItem is StorageFile)
+                Title = "确定要删除项目“" + _rightTabedItem.Name + "”吗？",
+                PrimaryButtonText = "否",
+                SecondaryButtonText = "是",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            var result = await dialog.ShowAsync();
+            if (result != ContentDialogResult.Secondary)
+                return;
+            try
+            {
+                var file = _rightTabedItem as StorageFile;
+                if (file != null)
+                    await file.DeleteAsync();
+                else
                 {
-                    await ((StorageFile)RightTabedItem).DeleteAsync();
+                    var folder = _rightTabedItem as StorageFolder;
+                    if (folder != null)
+                        await folder.DeleteAsync();
                 }
-                else if (RightTabedItem is StorageFolder)
-                {
-                    await ((StorageFolder)RightTabedItem).DeleteAsync();
-                }
-                await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
+                await UpdateViewAsync(await GetCurrentFolderAsync());
             }
-                
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Delete failed: " + ex.Message);
+            }
         }
 
         private async void ListViewFlyout_Rename_Click(object sender, RoutedEventArgs e)
         {
-            RenameStorageItemControl control = new RenameStorageItemControl();
-            control.NameTextBox.Text = RightTabedItem.Name;
-            control.CancelButton.Click += (a, b) =>
-            {
-                ContentDialogManager.HideContentDialog();
-            };
+            var item = _rightTabedItem;
+            if (item == null)
+                return;
+            var control = new RenameStorageItemControl();
+            control.NameTextBox.Text = item.Name;
+            control.CancelButton.Click += (a, b) => _contentDialogManager.HideContentDialog();
             control.OKButton.Click += async (a, b) =>
             {
-                if (StringHelper.IsValidFileName(control.NameTextBox.Text))
-                {
-                    if(RightTabedItem is StorageFile)
-                    {
-                        StorageFile storageFile = (StorageFile)RightTabedItem;
-                        await storageFile.RenameAsync(control.NameTextBox.Text);
-                    }
-                    else if(RightTabedItem is StorageFolder)
-                    {
-                        StorageFolder storageFolder = (StorageFolder)RightTabedItem;
-                        await storageFolder.RenameAsync(control.NameTextBox.Text);
-                    }
-                    await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
-                    ContentDialogManager.HideContentDialog();
-                }
-                else
+                var name = (control.NameTextBox.Text ?? "").Trim();
+                if (!StringHelper.IsValidFileName(name))
                 {
                     control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                    return;
                 }
-
+                try
+                {
+                    var file = item as StorageFile;
+                    if (file != null)
+                        await file.RenameAsync(name, NameCollisionOption.FailIfExists);
+                    else
+                    {
+                        var folder = item as StorageFolder;
+                        if (folder == null)
+                            return;
+                        await folder.RenameAsync(name, NameCollisionOption.FailIfExists);
+                    }
+                    _contentDialogManager.HideContentDialog();
+                    await UpdateViewAsync(await GetCurrentFolderAsync());
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("Rename failed: " + ex.Message);
+                    control.NameTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+                }
             };
-            await ContentDialogManager.ShowContentDialogAsync(control);
-            await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
+            await _contentDialogManager.ShowContentDialogAsync(control);
         }
 
         private async void ListViewFlyout_Properties_Click(object sender, RoutedEventArgs e)
         {
-            StorageItemPropertiesControl control = new StorageItemPropertiesControl(RightTabedItem);
-            control.CancelButton.Click += (a, b) =>
-            {
-                ContentDialogManager.HideContentDialog();
-            };
-            await ContentDialogManager.ShowContentDialogAsync(control);
+            if (_rightTabedItem == null)
+                return;
+            var control = new StorageItemPropertiesControl(_rightTabedItem);
+            control.CancelButton.Click += (a, b) => _contentDialogManager.HideContentDialog();
+            await _contentDialogManager.ShowContentDialogAsync(control);
         }
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
         {
-            await UpdateViewAsync(await GetFolderOfCurrentViewAsync());
+            await UpdateViewAsync(await GetCurrentFolderAsync());
         }
-
-        enum ViewMode
-        {
-            List,
-            Grid
-        }
-
-        ViewMode CurrentViewMode = ViewMode.Grid;
 
         private void ViewModeButton_Click(object sender, RoutedEventArgs e)
         {
-            UpdateViewMode();
-            Debug.WriteLine(CurrentViewMode.ToString());
-            Settings.SetSetting(Settings.ExplorerPage_ViewMode, CurrentViewMode.ToString());
-
+            _currentViewMode = _currentViewMode == ViewMode.Grid ? ViewMode.List : ViewMode.Grid;
+            ApplyViewMode();
+            Settings.SetSetting(Settings.ExplorerPage_ViewMode, _currentViewMode.ToString());
         }
     }
 }

@@ -9,7 +9,7 @@ namespace UniversalSend.Models.Protocol
     /// </summary>
     internal static class TlsCertificateBuilder
     {
-        internal const string CommonName = "LocalSend User";
+        private const string CommonName = "LocalSend User";
 
         /// <summary>Creates a self-signed X.509 v3 certificate and returns its DER encoding.</summary>
         public static byte[] Build(

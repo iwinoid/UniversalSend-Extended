@@ -21,18 +21,12 @@ namespace UniversalSend.Models.Protocol
     {
         public string Method { get; internal set; }
         public string Path { get; internal set; }
-        public string RawTarget { get; internal set; }
         public string PeerAddress { get; internal set; }
+        /// <summary>True when the request arrived over TLS. A missing fingerprint on TLS is invalid.</summary>
+        public bool IsTls { get; internal set; }
         public string PeerCertificateFingerprint { get; internal set; }
-        public Dictionary<string, string> Headers { get; internal set; }
         public Dictionary<string, string> Query { get; internal set; }
         public HttpRequestBody Body { get; internal set; }
-
-        public string GetHeader(string name)
-        {
-            string value;
-            return Headers != null && Headers.TryGetValue(name, out value) ? value : null;
-        }
     }
 
     public sealed class HttpRequestBody

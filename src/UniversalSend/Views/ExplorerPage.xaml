@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="UniversalSend.Views.ExplorerPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -60,13 +60,6 @@
                         <AppBarButton Name="RefreshButton" Icon="Refresh" Label="刷新" Click="RefreshButton_Click"/>
                         <AppBarButton Name="HomeButton" Icon="Home" Label="回到根目录" Click="HomeButton_Click"/>
                         <AppBarButton Name="CreateFolderButton" Icon="NewFolder" Label="新建文件夹" Click="CreateFolderButton_Click">
-                            <!--<AppBarButton.Flyout>
-                                    <Flyout x:Name="CreateFolderFlyout" Opened="Flyout_Opened">
-                                        <Grid Name="CreateFolderFlyoutGrid" MinHeight="100" MinWidth="300">
-                                            
-                                        </Grid>
-                                    </Flyout>
-                                </AppBarButton.Flyout>-->
                         </AppBarButton>
                         <AppBarButton Name="ViewModeButton" Label="网格视图" Click="ViewModeButton_Click">
                             <AppBarButton.Icon>
@@ -83,7 +76,7 @@
         
         <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Grid.Row="1">
             <TextBlock Text="此文件夹为空。" Visibility="Collapsed" Name="EmptyFolderTip" HorizontalAlignment="Center" Margin="8"/>
-            <ListView Name="lvFiles" SelectionMode="Extended" SelectionChanged="OnSelectionChanged" IsMultiSelectCheckBoxEnabled="True" ItemClick="lvFiles_ItemClick" IsItemClickEnabled="True" RightTapped="lvFiles_RightTapped">
+            <ListView Name="lvFiles" SelectionMode="Extended" SelectionChanged="OnSelectionChanged" IsMultiSelectCheckBoxEnabled="True" ItemClick="lvFiles_ItemClick" IsItemClickEnabled="True" ContextRequested="lvFiles_ContextRequested" RightTapped="lvFiles_RightTapped">
                 <ListView.ContextFlyout>
                     <MenuFlyout x:Name="ListViewFlyout" Opened="ListViewFlyout_Opened">
                         <MenuFlyoutItem Text="打开" Name="ListViewFlyout_Open" Click="ListViewFlyout_Open_Click">
@@ -137,15 +130,6 @@
                         </MenuFlyoutItem>
                     </MenuFlyout>
                 </ListView.ContextFlyout>
-                <!--<ListView.ItemContainerStyle>
-                    
-                </ListView.ItemContainerStyle>-->
-                <!--<ItemsControl.ItemTemplate>
-                    
-                </ItemsControl.ItemTemplate>-->
-                <!--<ItemsControl.ItemsPanel>
-                    
-                </ItemsControl.ItemsPanel>-->
             </ListView>
         </Grid>
     </Grid>

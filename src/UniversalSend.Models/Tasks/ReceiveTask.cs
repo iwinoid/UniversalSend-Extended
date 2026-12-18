@@ -1,25 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using UniversalSend.Models.Data;
-using UniversalSend.Models.HttpData;
-using Windows.Storage;
-using Windows.UI.Xaml.Data;
 
 namespace UniversalSend.Models.Tasks
 {
     public class ReceiveTask
     {
         public UniversalSendFile file { get; set; }
-        public byte[] fileContent { get; set; }
 
-        public enum ReceiveTaskStates 
+        public enum ReceiveTaskStates
         {
             [Description("等待")]
-            Wating,
+            Waiting,
             [Description("正在传输")]
             Receiving,
             [Description("已取消")]
@@ -27,12 +20,10 @@ namespace UniversalSend.Models.Tasks
             [Description("错误")]
             Error,
             [Description("完成")]
-            Done
+            Done,
         }
 
-        public InfoData sender { get; set; }
-
-        public ReceiveTaskStates TaskState { get; set; } = ReceiveTaskStates.Wating;
+        public ReceiveTaskStates TaskState { get; set; } = ReceiveTaskStates.Waiting;
 
         public double TransferProgress { get; set; }
 
@@ -44,54 +35,15 @@ namespace UniversalSend.Models.Tasks
             {
                 if (TaskState == ReceiveTaskStates.Done)
                     return "100%";
-                if (TaskState == ReceiveTaskStates.Wating)
+                if (TaskState == ReceiveTaskStates.Waiting)
                     return "";
                 return Math.Max(0, Math.Min(100, (int)Math.Round(TransferProgress))) + "%";
             }
         }
     }
 
-    
-
     public class ReceiveTaskManager
     {
         public static List<ReceiveTask> ReceivingTasks { get; private set; } = new List<ReceiveTask>();
-
-        public static void CreateReceivingTaskFromUniversalSendFile(UniversalSendFile universalSendFile,InfoData info)
-        {
-            ReceiveTask receiveTask = new ReceiveTask { file = universalSendFile,sender = info};
-            ReceivingTasks.Add(receiveTask);
-            
-        }
-
-        public static ReceiveTask WriteFileContentToReceivingTask(string fileId,string token, byte[] fileContent)
-        {
-            ReceiveTask task = ReceivingTasks.Find(x=>x.file.Id == fileId);
-            if (task == null || task.file.TransferToken != token)
-            {
-                //task.TaskState = ReceiveTask.ReceiveTaskStates.Error;
-                return null;
-            }
-            task.fileContent = fileContent;
-            task.TaskState = ReceiveTask.ReceiveTaskStates.Done;
-            return task;
-        }
-
-        public static async Task<StorageFile> WriteReceiveTaskToFileAsync(ReceiveTask receiveTask)
-        {
-            StorageFile storageFile;
-            //StorageFile storageFile = await StorageHelper.CreateFileInAppLocalFolderAsync(receiveTask.file.FileName);
-            StorageFolder folder = await StorageHelper.GetReceiveStoageFolderAsync();
-            if (folder == null)
-            {
-                storageFile = await StorageHelper.CreateFileInDownloadsFolderAsync(receiveTask.file.FileName);
-            }
-            else
-            {
-                storageFile = await folder.CreateFileAsync(receiveTask.file.FileName);
-            }
-            await StorageHelper.WriteBytesToFileAsync(storageFile, receiveTask.fileContent);
-            return storageFile;
-        }
     }
 }

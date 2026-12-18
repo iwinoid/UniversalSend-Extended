@@ -24,10 +24,10 @@
                     <Setter Property="Height" Value="40"/>
                 </Style>
             </StackPanel.Resources>
-            <Button Name="HistoryButton" Click="HistoryButton_Click">
+            <Button Name="HistoryButton" Click="HistoryButton_Click" AutomationProperties.Name="接收历史" ToolTipService.ToolTip="接收历史">
                 <FontIcon Glyph="&#xE81C;"/>
             </Button>
-            <Button Name="DeviceInfoButton">
+            <Button Name="DeviceInfoButton" AutomationProperties.Name="设备信息" ToolTipService.ToolTip="设备信息">
                 <FontIcon Glyph="&#xF167;"/>
                 <Button.Flyout>
                     <Flyout>

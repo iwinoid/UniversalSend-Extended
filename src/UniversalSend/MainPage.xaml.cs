@@ -1,171 +1,144 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
 using UniversalSend.Models;
 using UniversalSend.Models.Tasks;
 using UniversalSend.Views;
-using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
-using Windows.Storage.Streams;
+using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Storage;
-using Windows.System.Profile;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
-using System.Threading.Tasks;
-
-// https://go.microsoft.com/fwlink/?LinkId=402352&clcid=0x804 上介绍了“空白页”项模板
 
 namespace UniversalSend
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class MainPage : Page
     {
+        private bool _normalLaunch = true;
+
         public MainPage()
         {
-            this.InitializeComponent();
+            InitializeComponent();
         }
-
-        bool normalLaunch = true;
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
-            
-            if (e.Parameter == null)
-            {
+            var shareOperation = e.Parameter as ShareOperation;
+            if (shareOperation == null)
                 return;
-            }
-                
-            if (e.Parameter is ShareOperation)
-            {
-                normalLaunch = false;
-                List<SendTask> sendTasks = await ProcessShareActivatedAsync(e.Parameter as ShareOperation);
-                SendTaskManager.SendTasks.AddRange(sendTasks);
-                SendManager.SendCreatedEvent();
-            }
+
+            _normalLaunch = false;
+            var sendTasks = await ProcessShareActivatedAsync(shareOperation);
+            if (sendTasks.Count == 0)
+                return;
+            SendTaskManager.SendTasks.AddRange(sendTasks);
+            SendManager.SendCreatedEvent();
         }
 
-        void Init()
+        private void Init()
         {
             Settings.InitUserSettings();
-            Register.StartRegister();
             HistoryManager.InitHistoriesList();
             FavoriteManager.InitFavoritesData();
             UIManager.InitRootElementMargin();
-            InitData();
+            LocalSendRuntime.RefreshLocalDevice();
         }
 
-        void NavigateToRootPage()
+        private void NavigateToRootPage()
         {
-            string deviceFamilyVersion = Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamilyVersion;
-            ulong version = ulong.Parse(deviceFamilyVersion);
-            ulong build = (version & 0x00000000FFFF0000L) >> 16;
-            Debug.WriteLine($"系统版本Build号：{build}");
+            var version = ulong.Parse(Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamilyVersion);
+            var build = (version & 0x00000000FFFF0000L) >> 16;
             if (build >= 16299)
-            {
                 Frame.Navigate(typeof(RootPage));
-            }
             else
-            {
                 Frame.Navigate(typeof(RootPage15063));
-            }
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
             Init();
-            if(normalLaunch)
-            {
+            if (_normalLaunch)
                 NavigateToRootPage();
-            }
             else
-            {
                 Frame.Navigate(typeof(SendPage), "ShareActivated");
-            }
-
         }
 
-        async Task<List<SendTask>> ProcessShareActivatedAsync(ShareOperation shareOperation)
+        private static async Task<List<SendTask>> ProcessShareActivatedAsync(ShareOperation shareOperation)
         {
-            List<SendTask> sendTasks = new List<SendTask>();
-            if (shareOperation.Data.Contains(StandardDataFormats.Text))
+            var sendTasks = new List<SendTask>();
+            try
             {
-                string text = await shareOperation.Data.GetTextAsync();
-
-                // To output the text from this example, you need a TextBlock control
-                // with a name of "sharedContent".
-                Debug.WriteLine($"ShareActivated-Text:{text}");
-                sendTasks.Add(SendTaskManager.CreateSendTask(text));
-            }
-            else if (shareOperation.Data.Contains(StandardDataFormats.ApplicationLink))
-            {
-                Uri uri = await shareOperation.Data.GetApplicationLinkAsync();
-                Debug.WriteLine($"ShareActivated-ApplicationLink:{uri.ToString()}");
-                sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
-            }
-            else if (shareOperation.Data.Contains(StandardDataFormats.Bitmap))
-            {
-                RandomAccessStreamReference accessStreamReference = await shareOperation.Data.GetBitmapAsync();
-                Debug.WriteLine($"ShareActivated-Bitmap");
-                var randomAccessStreamWithContentType = await(await shareOperation.Data.GetBitmapAsync()).OpenReadAsync();
-                byte[] buffer = new byte[randomAccessStreamWithContentType.Size];
-                await randomAccessStreamWithContentType.ReadAsync(buffer.AsBuffer(), (uint)randomAccessStreamWithContentType.Size, InputStreamOptions.None);
-                StorageFile storageFile = await StorageHelper.CreateTempFile(Guid.NewGuid().ToString() + randomAccessStreamWithContentType.ContentType);
-                await StorageHelper.WriteBytesToFileAsync(storageFile,buffer);
-                sendTasks.Add(await SendTaskManager.CreateSendTask(storageFile));
-            }
-            else if (shareOperation.Data.Contains(StandardDataFormats.Html))
-            {
-                string htmlStr = await shareOperation.Data.GetHtmlFormatAsync();
-                Debug.WriteLine($"ShareActivated-Html:{htmlStr}");
-                sendTasks.Add(SendTaskManager.CreateSendTask(htmlStr));
-            }
-            else if (shareOperation.Data.Contains(StandardDataFormats.Rtf))
-            {
-                string rtfStr = await shareOperation.Data.GetRtfAsync();
-                Debug.WriteLine($"ShareActivated-Rtf:{rtfStr}");
-                sendTasks.Add(SendTaskManager.CreateSendTask(rtfStr));
-            }
-            else if (shareOperation.Data.Contains(StandardDataFormats.StorageItems))
-            {
-                List<IStorageItem> items = (await shareOperation.Data.GetStorageItemsAsync()).ToList();
-                Debug.WriteLine($"ShareActivated-StorageItems:items个数：{items.Count}");
-                foreach (var item in items)
+                var data = shareOperation.Data;
+                if (data.Contains(StandardDataFormats.Text))
                 {
-                    if (item is StorageFile)
-                        sendTasks.Add(await SendTaskManager.CreateSendTask(item as StorageFile));
+                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetTextAsync()));
                 }
-            }//else if(shareOperation.Data.Contains(StandardDataFormats.Uri))
-            //{
-
-            //}
-            else if (shareOperation.Data.Contains(StandardDataFormats.WebLink))
+                else if (data.Contains(StandardDataFormats.ApplicationLink))
+                {
+                    var uri = await data.GetApplicationLinkAsync();
+                    sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
+                }
+                else if (data.Contains(StandardDataFormats.Bitmap))
+                {
+                    var bitmapReference = await data.GetBitmapAsync();
+                    using (var bitmapStream = await bitmapReference.OpenReadAsync())
+                    using (var source = bitmapStream.AsStreamForRead())
+                    using (var buffer = new MemoryStream())
+                    {
+                        await source.CopyToAsync(buffer);
+                        var fileName = Guid.NewGuid().ToString("N") +
+                                       GetImageExtension(bitmapStream.ContentType);
+                        var storageFile = await StorageHelper.CreateTempFile(fileName);
+                        await StorageHelper.WriteBytesToFileAsync(storageFile, buffer.ToArray());
+                        sendTasks.Add(await SendTaskManager.CreateSendTask(storageFile));
+                    }
+                }
+                else if (data.Contains(StandardDataFormats.Html))
+                {
+                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetHtmlFormatAsync()));
+                }
+                else if (data.Contains(StandardDataFormats.Rtf))
+                {
+                    sendTasks.Add(SendTaskManager.CreateSendTask(await data.GetRtfAsync()));
+                }
+                else if (data.Contains(StandardDataFormats.StorageItems))
+                {
+                    var items = await data.GetStorageItemsAsync();
+                    foreach (var file in items.OfType<StorageFile>())
+                        sendTasks.Add(await SendTaskManager.CreateSendTask(file));
+                }
+                else if (data.Contains(StandardDataFormats.WebLink))
+                {
+                    var uri = await data.GetWebLinkAsync();
+                    sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
+                }
+                shareOperation.ReportCompleted();
+            }
+            catch (Exception ex)
             {
-                Uri uri = await shareOperation.Data.GetWebLinkAsync();
-                Debug.WriteLine($"ShareActivated-WebLink:{uri.ToString()}");
-                sendTasks.Add(SendTaskManager.CreateSendTask(uri.ToString()));
+                Debug.WriteLine("Share activation failed: " + ex);
+                try { shareOperation.ReportError("无法读取分享内容"); } catch { }
             }
             return sendTasks;
         }
 
-        void InitData()
+        private static string GetImageExtension(string contentType)
         {
-            ProgramData.LocalDevice.Alias = Settings.GetSettingContentAsString(Settings.Network_DeviceName);
-            ProgramData.LocalDevice.DeviceModel = Settings.GetSettingContentAsString(Settings.Network_DeviceModel);
-            ProgramData.LocalDevice.DeviceType = Settings.GetSettingContentAsString(Settings.Network_DeviceType);
-            ProgramData.LocalDevice.Port = (int)Settings.GetSettingContent(Settings.Network_Port);
+            var mediaType = (contentType ?? "").Split(';')[0].Trim().ToLowerInvariant();
+            switch (mediaType)
+            {
+                case "image/png": return ".png";
+                case "image/jpeg": return ".jpg";
+                case "image/gif": return ".gif";
+                case "image/bmp": return ".bmp";
+                case "image/webp": return ".webp";
+                default: return ".img";
+            }
         }
     }
 }

@@ -15,20 +15,20 @@ namespace UniversalSend.Models.Protocol
     /// <summary>Bounded-memory copy that computes SHA-256 while the bytes flow.</summary>
     public static class StreamTransfer
     {
-        public const int DefaultBufferSize = 81920;
+        private const int BufferSize = 81920;
 
         public static async Task<StreamTransferResult> CopyAndHashAsync(
             Stream input,
             Stream output,
             IProgress<long> progress = null,
             CancellationToken cancellationToken = default(CancellationToken),
-            int bufferSize = DefaultBufferSize)
+            long? maxBytes = null)
         {
             if (input == null) throw new ArgumentNullException(nameof(input));
             if (output == null) throw new ArgumentNullException(nameof(output));
-            if (bufferSize <= 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
+            if (maxBytes.HasValue && maxBytes.Value < 0) throw new ArgumentOutOfRangeException(nameof(maxBytes));
 
-            var buffer = new byte[bufferSize];
+            var buffer = new byte[BufferSize];
             long total = 0;
             using (var algorithm = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
             {
@@ -38,6 +38,8 @@ namespace UniversalSend.Models.Protocol
                     var read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
                     if (read == 0)
                         break;
+                    if (maxBytes.HasValue && read > maxBytes.Value - total)
+                        throw new HttpWireException(413, "Payload too large");
                     await output.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
                     algorithm.AppendData(buffer, 0, read);
                     total += read;

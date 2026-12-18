@@ -88,7 +88,7 @@ public class HttpWireServerTests
     }
 
     [Fact]
-    public async Task Upload_with_content_length_copies_large_bytes_without_server_buffering()
+    public async Task Upload_with_content_length_is_read_in_handler_sized_chunks_and_copies_all_bytes()
     {
         var data = new byte[300_000];
         for (var i = 0; i < data.Length; i++) data[i] = (byte)(i % 251);
@@ -120,6 +120,48 @@ public class HttpWireServerTests
             Assert.Equal(data.Length, declaredLength);
             Assert.True(maxSeenChunk <= 16_384);
             Assert.True(received!.SequenceEqual(data));
+        }
+        finally { await server.StopAsync(); }
+    }
+
+    [Fact]
+    public async Task Upload_body_is_streamed_before_client_finishes_sending()
+    {
+        var firstChunkSeen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        byte[] received = null;
+        var server = new HttpWireServer(async (request, _) =>
+        {
+            using var target = new MemoryStream();
+            var buffer = new byte[5];
+            var total = 0;
+            while (total < 10)
+            {
+                var read = await request.Body.Stream.ReadAsync(buffer, 0, 5);
+                if (read == 0) break;
+                target.Write(buffer, 0, read);
+                total += read;
+                if (total >= 5)
+                    firstChunkSeen.TrySetResult(true);
+            }
+            received = target.ToArray();
+            return HttpWireResponse.Empty(200);
+        }, IPAddress.Loopback, 0);
+        server.Start();
+        try
+        {
+            using var raw = await RawClient.ConnectAsync(server.Port);
+            await raw.WriteLineAsync("POST /api/localsend/v2/upload HTTP/1.1");
+            await raw.WriteLineAsync("Host: 127.0.0.1");
+            await raw.WriteLineAsync("Content-Length: 10");
+            await raw.WriteLineAsync("");
+            await raw.WriteRawAsync("hello");
+
+            await firstChunkSeen.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await raw.WriteRawAsync("world");
+            var response = await raw.ReadToEndAsync();
+
+            Assert.StartsWith("HTTP/1.1 200 OK\r\n", response);
+            Assert.Equal("helloworld", Encoding.UTF8.GetString(received));
         }
         finally { await server.StopAsync(); }
     }
@@ -248,6 +290,49 @@ public class HttpWireServerTests
             foreach (var response in responses) response.Dispose();
         }
         finally { await server.StopAsync(); }
+    }
+
+    [Fact]
+    public async Task Max_connections_limits_concurrent_handlers()
+    {
+        var entered = 0;
+        var active = 0;
+        var maxActive = 0;
+        var firstEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new HttpWireServer(async (request, _) =>
+        {
+            Interlocked.Increment(ref entered);
+            var current = Interlocked.Increment(ref active);
+            if (current > maxActive)
+                maxActive = current;
+            firstEntered.TrySetResult(true);
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Interlocked.Decrement(ref active);
+            return HttpWireResponse.Empty(200);
+        }, IPAddress.Loopback, 0, maxConnections: 1);
+        server.Start();
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
+            var first = http.GetAsync(InfoPath);
+            await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var second = http.GetAsync(InfoPath);
+            await Task.Delay(250);
+            Assert.Equal(1, Volatile.Read(ref entered));
+
+            release.TrySetResult(true);
+            var responses = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            Assert.Equal(2, entered);
+            Assert.Equal(1, maxActive);
+            foreach (var response in responses) response.Dispose();
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            await server.StopAsync();
+        }
     }
 
     [Fact]

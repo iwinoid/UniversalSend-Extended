@@ -1,56 +1,64 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System.Globalization;
 using UniversalSend.Models;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
-
-//https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
 namespace UniversalSend.Controls.SettingControls
 {
     public sealed partial class NumberSettingControl : UserControl
     {
+        private readonly int _minValue;
+        private readonly int _maxValue;
+        private bool _loading;
+
         public string SettingKey { get; set; }
-        public NumberSettingControl(string key)
+
+        public NumberSettingControl(string key, int minValue = int.MinValue, int maxValue = int.MaxValue)
         {
-            this.InitializeComponent();
-            this.SettingKey = key;
+            InitializeComponent();
+            SettingKey = key;
+            _minValue = minValue;
+            _maxValue = maxValue;
         }
 
         private void MainTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (_loading)
+                return;
+            MainTextBox.BorderBrush = IsValid() ? DefaultTextBox.BorderBrush : new SolidColorBrush(Colors.Red);
+        }
+
+        private void MainTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (_loading || string.IsNullOrEmpty(SettingKey) || !IsValid())
+                return;
+            Settings.SetSetting(SettingKey, int.Parse(MainTextBox.Text, NumberStyles.None, CultureInfo.InvariantCulture));
             MainTextBox.BorderBrush = DefaultTextBox.BorderBrush;
-            if (!string.IsNullOrEmpty(SettingKey) && MainTextBox.Text.All(char.IsDigit))
-                Settings.SetSetting(SettingKey, Convert.ToInt32(MainTextBox.Text));
-            else
-                MainTextBox.BorderBrush = new SolidColorBrush(Colors.Red);
+        }
+
+        private bool IsValid()
+        {
+            int value;
+            return int.TryParse(MainTextBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out value) &&
+                   value >= _minValue && value <= _maxValue;
         }
 
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(SettingKey))
                 return;
-            string settingValue = Settings.GetSettingContentAsString(SettingKey);
-
+            var settingValue = Settings.GetSettingContentAsString(SettingKey);
             if (string.IsNullOrEmpty(settingValue))
             {
                 MainTextBox.Text = "不可用";
                 MainTextBox.IsEnabled = false;
                 return;
             }
+            _loading = true;
             MainTextBox.Text = settingValue;
-
+            _loading = false;
         }
     }
 }

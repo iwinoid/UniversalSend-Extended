@@ -1,10 +1,11 @@
-﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.IO;
 using System.Text;
-using System.Threading.Tasks;
+using Newtonsoft.Json;
 using UniversalSend.Models.Data;
+using Windows.Storage;
+using Windows.Storage.AccessCache;
 
 namespace UniversalSend.Models
 {
@@ -12,9 +13,9 @@ namespace UniversalSend.Models
     {
         public History(UniversalSendFile file, string futureAccessListToken, Device device)
         {
-            this.File = file;
-            this.FutureAccessListToken = futureAccessListToken;
-            this.Device = device;
+            File = file;
+            FutureAccessListToken = futureAccessListToken;
+            Device = device;
         }
 
         public UniversalSendFile File { get; set; }
@@ -25,31 +26,153 @@ namespace UniversalSend.Models
 
         public DateTime DateTime { get; set; } = DateTime.Now;
     }
-    public class HistoryManager
+
+    public static class HistoryManager
     {
-        public static List<History> HistoriesList { get; set; } = new List<History>();
+        private const int MaxEntries = 200;
+        private const string FileName = "history.json";
+        private static readonly object Gate = new object();
+        private static List<History> _histories = new List<History>();
+
+        /// <summary>Returns a snapshot so UI code never enumerates the list while a receive is saving history.</summary>
+        public static List<History> GetHistoriesSnapshot()
+        {
+            lock (Gate)
+            {
+                return new List<History>(_histories);
+            }
+        }
 
         public static void InitHistoriesList()
         {
-            string str = Settings.GetSettingContentAsString(Settings.Receive_Histories);
-            if (String.IsNullOrEmpty(str))
-                return;
-            List<History>list = JsonConvert.DeserializeObject<List<History>>(str);
-            if(list != null)
+            lock (Gate)
             {
-                HistoriesList = list;
+                var loaded = LoadLocked();
+                if (loaded == null)
+                {
+                    loaded = LoadLegacySettingLocked();
+                    if (loaded != null)
+                    {
+                        _histories = loaded;
+                        TrimLocked();
+                        SaveLocked();
+                        return;
+                    }
+                    loaded = new List<History>();
+                }
+                _histories = loaded;
             }
         }
 
         public static void AddHistoriesList(History history)
         {
-            HistoriesList.Add(history);
-            SaveHistoriesList();
+            if (history == null)
+                return;
+            lock (Gate)
+            {
+                _histories.Add(history);
+                TrimLocked();
+                SaveLocked();
+            }
+        }
+
+        public static bool Remove(History history)
+        {
+            if (history == null)
+                return false;
+            lock (Gate)
+            {
+                if (!_histories.Remove(history))
+                    return false;
+                ReleaseToken(history);
+                SaveLocked();
+                return true;
+            }
+        }
+
+        public static void Clear()
+        {
+            lock (Gate)
+            {
+                foreach (var history in _histories)
+                    ReleaseToken(history);
+                _histories.Clear();
+                SaveLocked();
+            }
         }
 
         public static void SaveHistoriesList()
         {
-            Settings.SetSetting(Settings.Receive_Histories, JsonConvert.SerializeObject(HistoriesList));
+            lock (Gate)
+            {
+                SaveLocked();
+            }
+        }
+
+        private static string FilePath
+        {
+            get { return Path.Combine(ApplicationData.Current.LocalFolder.Path, FileName); }
+        }
+
+        private static List<History> LoadLocked()
+        {
+            try
+            {
+                if (!File.Exists(FilePath))
+                    return null;
+                var json = File.ReadAllText(FilePath, Encoding.UTF8);
+                return JsonConvert.DeserializeObject<List<History>>(json) ?? new List<History>();
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Write("History load failed: " + ex.GetType().Name + ": " + ex.Message);
+                return new List<History>();
+            }
+        }
+
+        private static List<History> LoadLegacySettingLocked()
+        {
+            try
+            {
+                var json = Settings.GetSettingContentAsString(Settings.Receive_Histories);
+                if (string.IsNullOrEmpty(json))
+                    return null;
+                return JsonConvert.DeserializeObject<List<History>>(json) ?? new List<History>();
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Write("Legacy history load failed: " + ex.GetType().Name + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        private static void TrimLocked()
+        {
+            while (_histories.Count > MaxEntries)
+            {
+                var oldest = _histories[0];
+                _histories.RemoveAt(0);
+                ReleaseToken(oldest);
+            }
+        }
+
+        private static void SaveLocked()
+        {
+            try
+            {
+                File.WriteAllText(FilePath, JsonConvert.SerializeObject(_histories), new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                RuntimeLog.Write("History save failed: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        private static void ReleaseToken(History history)
+        {
+            if (history == null || string.IsNullOrEmpty(history.FutureAccessListToken))
+                return;
+            try { StorageApplicationPermissions.FutureAccessList.Remove(history.FutureAccessListToken); } catch { }
         }
     }
 }

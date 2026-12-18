@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="UniversalSend.Controls.ItemControls.StorageItemPropertyItemControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -15,7 +15,6 @@
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
         <TextBlock Text="{x:Bind TitleText}"/>
-        <!--<TextBlock Text="{x:Bind ContentText}" Grid.Column="1"/>-->
         <RichTextBlock Grid.Column="1" Padding="8,0,8,0">
             <Paragraph>
                 <Run Text="{x:Bind ContentText}"/>

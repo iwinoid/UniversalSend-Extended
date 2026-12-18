@@ -1,21 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading.Tasks;
 using UniversalSend.Models;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
-using Windows.UI.Xaml.Navigation;
-
-//https://go.microsoft.com/fwlink/?LinkId=234236 上介绍了“用户控件”项模板
 
 namespace UniversalSend.Controls.SettingControls
 {
@@ -23,7 +9,19 @@ namespace UniversalSend.Controls.SettingControls
     {
         public ServerManageControl()
         {
-            this.InitializeComponent();
+            InitializeComponent();
+        }
+
+        private void UserControl_Loaded(object sender, RoutedEventArgs e)
+        {
+            SyncState();
+        }
+
+        private void SyncState()
+        {
+            var running = LocalSendRuntime.IsRunning;
+            StopButton.IsEnabled = running;
+            RestartButtonIcon.Glyph = running ? "\uE72C" : "\uE768";
         }
 
         private async void RestartButton_Click(object sender, RoutedEventArgs e)
@@ -31,20 +29,18 @@ namespace UniversalSend.Controls.SettingControls
             try
             {
                 await LocalSendRuntime.RestartAsync();
-                StopButton.IsEnabled = true;
-                RestartButtonIcon.Glyph = "\uE72C";
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("Restart LocalSend server failed: " + ex.Message);
+                RuntimeLog.Write("Server restart failed: " + ex.GetType().Name + ": " + ex.Message);
             }
+            SyncState();
         }
 
         private async void StopButton_Click(object sender, RoutedEventArgs e)
         {
             await LocalSendRuntime.StopAsync();
-            StopButton.IsEnabled = false;
-            RestartButtonIcon.Glyph = "\uE768";
+            SyncState();
         }
     }
 }

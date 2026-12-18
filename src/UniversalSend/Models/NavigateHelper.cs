@@ -1,18 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System;
 
 namespace UniversalSend.Models
 {
-    public class NavigateHelper
+    public static class NavigateHelper
     {
         public static event EventHandler NavigateToHistoryPageEvent;
 
-        public static void NavigateToHitoryPage()
+        public static void NavigateToHistoryPage()
         {
-            NavigateToHistoryPageEvent?.Invoke(null,EventArgs.Empty);
+            NavigateToHistoryPageEvent?.Invoke(null, EventArgs.Empty);
         }
     }
 }

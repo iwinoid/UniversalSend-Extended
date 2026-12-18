@@ -1,173 +1,146 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using UniversalSend.Controls.ContentDialogControls;
 using UniversalSend.Controls.SendPage;
 using UniversalSend.Models;
 using UniversalSend.Models.Data;
+using UniversalSend.Models.Protocol;
 using UniversalSend.Models.Tasks;
-using Windows.ApplicationModel.DataTransfer.ShareTarget;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
 using Windows.Storage;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
-
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class SendPage : Page
     {
-        bool Inited = false;
+        private const int AnnounceSettleDelayMs = 350;
 
-        bool ShareActivated = false;
+        private bool _inited;
+        private bool _sendPreparedSubscribed;
+        private bool _isSearching;
 
         public SendPage()
         {
-            this.InitializeComponent();
-            Register.NewDeviceRegister += Register_NewDeviceRegister;
-            DeviceManager.KnownDevicesChanged += DeviceManager_KnownDevicesChanged;
-            SendManager.SendCreated += SendManager_SendCreated;
+            InitializeComponent();
+            NavigationCacheMode = NavigationCacheMode.Required;
             RootGrid.Margin = UIManager.RootElementMargin;
-            SearchFavoriteDevicesAsync();
-        }
-
-        private async void SendManager_SendCreated(object sender, EventArgs e)
-        {
-            await Windows.ApplicationModel.Core.CoreApplication.GetCurrentView().CoreWindow.Dispatcher.RunAsync(
-                Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-                {
-                    UpdateView();
-                });
+            ProcessProgressBar.Margin = new Thickness(
+                -UIManager.RootElementMargin.Left, -UIManager.RootElementMargin.Top,
+                -UIManager.RootElementMargin.Right, 0);
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
-            if (e.Parameter == null)
-                return;
-            if (e.Parameter is string)
+            DeviceManager.KnownDevicesChanged += DeviceManager_KnownDevicesChanged;
+            SendManager.SendCreated += SendManager_SendCreated;
+            if (ReferenceEquals(Frame, Window.Current.Content))
             {
-                if(e.Parameter.ToString() == "ShareActivated")
-                {
-                    ShareActivated = true;
-                    SendManager.SendPrepared += SendManager_SendPrepared;
-                }
+                // This instance is the root frame's SendPage (share activation), not the copy
+                // hosted inside RootPage's MainFrame, so it owns the send navigation itself.
+                SendManager.SendPrepared += SendManager_SendPrepared;
+                _sendPreparedSubscribed = true;
             }
-            //if(e.Parameter is List<SendTask>)
-            //{
-            //    List<SendTask>sendTasks = ((List<SendTask>)e.Parameter);
-            //    SendTaskManager.SendTasks.AddRange(sendTasks);
-            //    SendManager.SendCreatedEvent();
-            //}
+        }
 
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            DeviceManager.KnownDevicesChanged -= DeviceManager_KnownDevicesChanged;
+            SendManager.SendCreated -= SendManager_SendCreated;
+            if (_sendPreparedSubscribed)
+            {
+                SendManager.SendPrepared -= SendManager_SendPrepared;
+                _sendPreparedSubscribed = false;
+            }
+            base.OnNavigatedFrom(e);
+        }
 
+        private async void SendManager_SendCreated(object sender, EventArgs e)
+        {
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, UpdateView);
         }
 
         private async void SendManager_SendPrepared(object sender, EventArgs e)
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                Frame.Navigate(typeof(FileSendingPage),sender);
+                Frame.Navigate(typeof(FileSendingPage), sender);
             });
         }
 
         private async void DeviceManager_KnownDevicesChanged(object sender, EventArgs e)
         {
-            Debug.WriteLine("刷新已知设备列表");
-            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-            {
-                Task.Delay(1000);
-                KnownDeviceListView.ItemsSource = null;
-                KnownDeviceListView.ItemsSource = DeviceManager.KnownDevices;
-            });
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, RefreshKnownDevices);
         }
 
-        private async void Register_NewDeviceRegister(object sender, EventArgs e)
+        private void RefreshKnownDevices()
         {
-            Debug.WriteLine("刷新已知设备列表");
-            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-            {
-                
-                Task.Delay(1000);
-                KnownDeviceListView.ItemsSource = null;
-                KnownDeviceListView.ItemsSource = DeviceManager.KnownDevices;
-            });
+            if (KnownDeviceListView == null)
+                return;
+            KnownDeviceListView.ItemsSource = null;
+            KnownDeviceListView.ItemsSource = DeviceManager.GetKnownDevicesSnapshot();
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            KnownDeviceListView.ItemsSource = null;
-            KnownDeviceListView.ItemsSource = DeviceManager.KnownDevices;
-            if (Inited == false)
+            if (!_inited)
             {
+                _inited = true;
                 InitButton();
+                _ = RunSearchAsync(false);
             }
-            Inited = true; 
-            UpdateView();
-            Debug.WriteLine("SendPageLoaded");
-        }
-
-        void InitButton()
-        {
-            SendItemButtonControl MediaButton = new SendItemButtonControl("\uEB9F", "媒体");
-            SendItemButtonControl TextButton = new SendItemButtonControl("\uEA37", "文本");
-            TextButton.RootButton.Click += TextButton_Click;
-            SendItemButtonControl ClipboardContentButton = new SendItemButtonControl("\uF0E3", "剪贴板");
-            SendItemButtonControl FileButton = new SendItemButtonControl("\uE7C3", "文件");
-            FileButton.RootButton.Click += FileButton_Click;
-            SendItemButtonControl FolderButton = new SendItemButtonControl("\uE8B7", "文件夹");
-            FolderButton.RootButton.Click += FolderButton_Click;
-
-            SendItemButtonControl AddMediaButton = new SendItemButtonControl("\uEB9F", "媒体");
-            SendItemButtonControl AddTextButton = new SendItemButtonControl("\uEA37", "文本");
-            AddTextButton.RootButton.Click += TextButton_Click;
-            SendItemButtonControl AddClipboardContentButton = new SendItemButtonControl("\uF0E3", "剪贴板");
-            SendItemButtonControl AddFileButton = new SendItemButtonControl("\uE7C3", "文件");
-            AddFileButton.RootButton.Click += FileButton_Click;
-            SendItemButtonControl AddFolderButton = new SendItemButtonControl("\uE8B7", "文件夹");
-            AddFolderButton.RootButton.Click += FolderButton_Click;
-
-            /*To-Do:制作媒体选择器*/
-            //SelectSendItemButtonsStackPanel.Children.Add(MediaButton);
-            SelectSendItemButtonsStackPanel.Children.Add(TextButton);
-            //SelectSendItemButtonsStackPanel.Children.Add(ClipboardContentButton);
-            SelectSendItemButtonsStackPanel.Children.Add(FileButton);
-            SelectSendItemButtonsStackPanel.Children.Add(FolderButton);
-
-            //AddFlyoutVariableSizedWrapGrid.Children.Add(AddMediaButton);
-            AddFlyoutVariableSizedWrapGrid.Children.Add(AddTextButton);
-            //AddFlyoutVariableSizedWrapGrid.Children.Add(AddClipboardContentButton);
-            AddFlyoutVariableSizedWrapGrid.Children.Add(AddFileButton);
-            AddFlyoutVariableSizedWrapGrid.Children.Add(AddFolderButton);
-        }
-
-        
-
-        void AddItemToSendQueue(SendTask task)
-        {
-            SendTaskManager.SendTasks.Add(task);
+            RefreshKnownDevices();
             UpdateView();
         }
 
-        void UpdateView()
+        private void InitButton()
         {
-            if(SendTaskManager.SendTasks.Count!=0)
+            var textButton = new SendItemButtonControl("\uEA37", "文本");
+            textButton.RootButton.Click += TextButton_Click;
+            var fileButton = new SendItemButtonControl("\uE7C3", "文件");
+            fileButton.RootButton.Click += FileButton_Click;
+            var folderButton = new SendItemButtonControl("\uE8B7", "文件夹");
+            folderButton.RootButton.Click += FolderButton_Click;
+            SelectSendItemButtonsStackPanel.Children.Add(textButton);
+            SelectSendItemButtonsStackPanel.Children.Add(fileButton);
+            SelectSendItemButtonsStackPanel.Children.Add(folderButton);
+
+            var addTextButton = new SendItemButtonControl("\uEA37", "文本");
+            addTextButton.RootButton.Click += TextButton_Click;
+            var addFileButton = new SendItemButtonControl("\uE7C3", "文件");
+            addFileButton.RootButton.Click += FileButton_Click;
+            var addFolderButton = new SendItemButtonControl("\uE8B7", "文件夹");
+            addFolderButton.RootButton.Click += FolderButton_Click;
+            AddFlyoutVariableSizedWrapGrid.Children.Add(addTextButton);
+            AddFlyoutVariableSizedWrapGrid.Children.Add(addFileButton);
+            AddFlyoutVariableSizedWrapGrid.Children.Add(addFolderButton);
+        }
+
+        private void AddItemsToSendQueue(IEnumerable<SendTask> tasks)
+        {
+            var added = false;
+            foreach (var task in tasks)
+            {
+                if (task == null)
+                    continue;
+                SendTaskManager.SendTasks.Add(task);
+                added = true;
+            }
+            if (added)
+                UpdateView();
+        }
+
+        private void UpdateView()
+        {
+            if (SendTaskManager.SendTasks.Count != 0)
             {
                 SelectSendItemButtons.Visibility = Visibility.Collapsed;
                 SendQueueStackPanel.Visibility = Visibility.Visible;
@@ -175,11 +148,19 @@ namespace UniversalSend.Views
                 SendQueueItemsStackpanel.Children.Clear();
                 foreach (var item in SendTaskManager.SendTasks)
                 {
-                    SendQueueItemsStackpanel.Children.Add(new Border { Background = new SolidColorBrush { Color = Colors.DarkGray},Height = 45,Width = 45,Margin = new Thickness(2,2,2,2)});
+                    SendQueueItemsStackpanel.Children.Add(new Border
+                    {
+                        Background = new SolidColorBrush(Colors.DarkGray),
+                        Height = 45,
+                        Width = 45,
+                        Margin = new Thickness(2),
+                    });
                     totalSize += item.File.Size;
                 }
-                FileCountTextBlock.Text = $"{LocalizeManager.GetLocalizedString("SendPage_FileCount")}{SendTaskManager.SendTasks.Count}";
-                FileSizeTextBlock.Text = $"{LocalizeManager.GetLocalizedString("SendPage_FileSize")}{StringHelper.GetByteUnit(totalSize)}";
+                FileCountTextBlock.Text = LocalizeManager.GetLocalizedString("SendPage_FileCount") +
+                                          SendTaskManager.SendTasks.Count;
+                FileSizeTextBlock.Text = LocalizeManager.GetLocalizedString("SendPage_FileSize") +
+                                         StringHelper.GetByteUnit(totalSize);
             }
             else
             {
@@ -194,54 +175,49 @@ namespace UniversalSend.Views
             await OpenFileAsync();
         }
 
-        async Task OpenFileAsync()
+        private async Task OpenFileAsync()
         {
             ProcessProgressBar.Visibility = Visibility.Visible;
             SelectSendItemButtons.IsEnabled = false;
-            var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail;
-            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop;
-            picker.FileTypeFilter.Add("*");
-
-            var filesReadonlyList = await picker.PickMultipleFilesAsync();
-            if (filesReadonlyList != null)
+            try
             {
-                List<StorageFile>files = filesReadonlyList.ToList();
-                foreach (var file in files)
+                var picker = new Windows.Storage.Pickers.FileOpenPicker
+                {
+                    ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail,
+                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop,
+                };
+                picker.FileTypeFilter.Add("*");
+                var picked = await picker.PickMultipleFilesAsync();
+                if (picked == null)
+                    return;
+                var tasks = new List<SendTask>();
+                foreach (var file in picked)
                 {
                     if (file != null)
-                    {
-                        AddItemToSendQueue(await SendTaskManager.CreateSendTask(file));
-                    }
-                    else
-                    {
-
-                    }
+                        tasks.Add(await SendTaskManager.CreateSendTask(file));
                 }
+                AddItemsToSendQueue(tasks);
             }
-            SelectSendItemButtons.IsEnabled = true;
-            ProcessProgressBar.Visibility = Visibility.Collapsed;
-
-        }
-
-        public void TextButton_Click(object sender, RoutedEventArgs e)
-        {
-            TypeTextAsync();
-        }
-
-        async Task TypeTextAsync()
-        {
-            CreateTextSendTaskControl control = new CreateTextSendTaskControl();
-            control.CancelButton.Click += (sender, e) =>
+            finally
             {
-                ProgramData.ContentDialogManager.HideContentDialog();
-            };
+                SelectSendItemButtons.IsEnabled = true;
+                ProcessProgressBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        public async void TextButton_Click(object sender, RoutedEventArgs e)
+        {
+            await TypeTextAsync();
+        }
+
+        private async Task TypeTextAsync()
+        {
+            var control = new CreateTextSendTaskControl();
+            control.CancelButton.Click += (sender, e) => ProgramData.ContentDialogManager.HideContentDialog();
             control.ConfirmButton.Click += (sender, e) =>
             {
-                if(!String.IsNullOrEmpty(control.MainTextBox.Text))
-                {
-                    AddItemToSendQueue(SendTaskManager.CreateSendTask(control.MainTextBox.Text));
-                }
+                if (!string.IsNullOrEmpty(control.MainTextBox.Text))
+                    AddItemsToSendQueue(new[] { SendTaskManager.CreateSendTask(control.MainTextBox.Text) });
                 ProgramData.ContentDialogManager.HideContentDialog();
             };
             await ProgramData.ContentDialogManager.ShowContentDialogAsync(control);
@@ -252,44 +228,50 @@ namespace UniversalSend.Views
             await OpenFolderAsync();
         }
 
-        async Task OpenFolderAsync()
+        private async Task OpenFolderAsync()
         {
             ProcessProgressBar.Visibility = Visibility.Visible;
-            var picker = new Windows.Storage.Pickers.FolderPicker();
-            picker.ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail;
-            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop;
-            picker.FileTypeFilter.Add("*");
-
-            StorageFolder folder = await picker.PickSingleFolderAsync();
-            if(folder!=null)
+            SelectSendItemButtons.IsEnabled = false;
+            try
             {
-                List<StorageFile> files = await StorageHelper.GetFilesInFolder(folder);
-                
-                foreach(StorageFile file in files)
+                var picker = new Windows.Storage.Pickers.FolderPicker
                 {
-                    AddItemToSendQueue(await SendTaskManager.CreateSendTask(file));
-                }
+                    ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail,
+                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop,
+                };
+                picker.FileTypeFilter.Add("*");
+                var folder = await picker.PickSingleFolderAsync();
+                if (folder == null)
+                    return;
+                var files = await StorageHelper.GetFilesInFolder(folder);
+                var tasks = new List<SendTask>();
+                foreach (var file in files)
+                    tasks.Add(await SendTaskManager.CreateSendTask(file));
+                AddItemsToSendQueue(tasks);
             }
-            ProcessProgressBar.Visibility = Visibility.Collapsed;
-
+            finally
+            {
+                SelectSendItemButtons.IsEnabled = true;
+                ProcessProgressBar.Visibility = Visibility.Collapsed;
+            }
         }
 
         private async void KnownDeviceListView_ItemClick(object sender, ItemClickEventArgs e)
         {
-            if(SendTaskManager.SendTasks.Count == 0)
+            if (SendTaskManager.SendTasks.Count == 0)
             {
                 await MessageDialogManager.EmptySendTaskAsync();
                 return;
             }
-            Device device = (Device)e.ClickedItem;
-            SendManager.SendPreparedEvent(device);
+            var device = e.ClickedItem as Device;
+            if (device != null)
+                SendManager.SendPreparedEvent(device);
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
             SendTaskManager.SendTasks.Clear();
-            SendQueueStackPanel.Visibility = Visibility.Collapsed;
-            SelectSendItemButtons.Visibility = Visibility.Visible;
+            UpdateView();
         }
 
         private async void ManualSendButton_Click(object sender, RoutedEventArgs e)
@@ -302,93 +284,116 @@ namespace UniversalSend.Views
             await ManualSendAsync();
         }
 
-        async Task ManualSendAsync()
+        private async Task ManualSendAsync()
         {
-            ManualSendControl manualSendControl = new ManualSendControl();
-            manualSendControl.ConfirmButton.Click += async (sender, e) =>
+            var control = new ManualSendControl();
+            control.ConfirmButton.Click += async (sender, e) =>
             {
-                manualSendControl.ConfirmButton.IsEnabled = false;
-                if (manualSendControl.Mode == 1)
+                await ConfirmManualSendAsync(control);
+            };
+            control.CancelButton.Click += (sender, e) => ProgramData.ContentDialogManager.HideContentDialog();
+            await ProgramData.ContentDialogManager.ShowContentDialogAsync(control);
+        }
+
+        private async Task ConfirmManualSendAsync(ManualSendControl control)
+        {
+            control.ConfirmButton.IsEnabled = false;
+            control.ErrorMessageTextBlock.Text = "";
+            control.LoadingProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                Device device;
+                if (control.Mode == 1)
                 {
-                    if (StringHelper.IsIpaddr(manualSendControl.IPAddressTextBox.Text))
+                    var ip = (control.IPAddressTextBox.Text ?? "").Trim();
+                    if (!StringHelper.IsIpaddr(ip))
                     {
-                        Device device = await DeviceManager.FindDeviceByIPAsync(manualSendControl.IPAddressTextBox.Text);
-                        if (device != null)
-                        {
-                            SendManager.SendPreparedEvent(device);
-                            ProgramData.ContentDialogManager.HideContentDialog();
-                        }
-                        manualSendControl.ErrorMessageTextBlock.Text = $"错误：获取{manualSendControl.IPAddressTextBox}:53317主机信息失败";
+                        control.ErrorMessageTextBlock.Text = "错误：请输入正确的 IP 地址";
+                        return;
                     }
-                    manualSendControl.ErrorMessageTextBlock.Text = $"错误：请输入正确的IP地址";
+                    device = await DeviceManager.FindDeviceByIPAsync(ip);
+                    if (device == null)
+                    {
+                        control.ErrorMessageTextBlock.Text =
+                            "错误：未找到 " + ip + " 上的 LocalSend 设备（默认端口 " +
+                            ProtocolConstants.DefaultPort + "）";
+                        return;
+                    }
                 }
                 else
                 {
-                    manualSendControl.ErrorMessageTextBlock.Text = $"正在寻找与标签对应的主机……";
-                    manualSendControl.LoadingProgressBar.Visibility = Visibility.Visible;
-                    if (manualSendControl.HashTagTextBox.Text.All(char.IsDigit))
+                    var tag = (control.HashTagTextBox.Text ?? "").Trim();
+                    int lastOctet;
+                    if (!int.TryParse(tag, out lastOctet) || lastOctet < 1 || lastOctet > 254)
                     {
-                        int hashTag = Convert.ToInt32(manualSendControl.HashTagTextBox.Text);
-                        Device device = await DeviceManager.FindDeviceByHashTagAsync(manualSendControl.HashTagTextBox.Text);
-                        manualSendControl.LoadingProgressBar.Visibility = Visibility.Collapsed;
-                        if (device != null)
-                        {
-                            SendManager.SendPreparedEvent(device);
-                            ProgramData.ContentDialogManager.HideContentDialog();
-                        }
-                        manualSendControl.ErrorMessageTextBlock.Text = $"错误：没有找到与标签对应的主机";
+                        control.ErrorMessageTextBlock.Text = "错误：请输入 1–254 的标签数字";
+                        return;
                     }
-                    manualSendControl.ErrorMessageTextBlock.Text = $"错误：没有找到与标签对应的主机";
+                    control.ErrorMessageTextBlock.Text = "正在寻找与标签对应的主机……";
+                    device = await DeviceManager.FindDeviceByHashTagAsync(tag);
+                    if (device == null)
+                    {
+                        control.ErrorMessageTextBlock.Text = "错误：没有找到与标签 #" + tag + " 对应的主机";
+                        return;
+                    }
                 }
-                manualSendControl.ConfirmButton.IsEnabled = true;
-            };
-
-
-            manualSendControl.CancelButton.Click += (sender, e) =>
-            {
+                SendManager.SendPreparedEvent(device);
                 ProgramData.ContentDialogManager.HideContentDialog();
-            };
-            await ProgramData.ContentDialogManager.ShowContentDialogAsync(manualSendControl);
+            }
+            catch (Exception ex)
+            {
+                control.ErrorMessageTextBlock.Text = "查找失败：" + ex.Message;
+            }
+            finally
+            {
+                control.LoadingProgressBar.Visibility = Visibility.Collapsed;
+                control.ConfirmButton.IsEnabled = true;
+            }
         }
 
         private async void SearchDevicesButton_Click(object sender, RoutedEventArgs e)
         {
-            await SearchDevicesAsync();
+            await RunSearchAsync(true);
         }
 
-        async Task SearchFavoriteDevicesAsync()
+        private async Task RunSearchAsync(bool includeSubnetScan)
         {
-            DeviceManager.KnownDevices.Clear();
-            await LocalSendRuntime.AnnounceAsync();
-            await Task.Delay(350);
+            if (_isSearching)
+                return;
+            _isSearching = true;
             SearchDevicesButtonIcon.Visibility = Visibility.Collapsed;
             SearchDevicesButtonProgressRing.Visibility = Visibility.Visible;
-            List<string> ipList = new List<string>();
-            foreach (var favorite in FavoriteManager.Favorites)
+            try
             {
-                ipList.Add(favorite.IPAddr);
+                DeviceManager.ClearKnownDevices();
+                await LocalSendRuntime.AnnounceAsync();
+                await Task.Delay(AnnounceSettleDelayMs);
+                var favorites = FavoriteManager.GetSnapshot()
+                    .Where(favorite => favorite != null && !string.IsNullOrWhiteSpace(favorite.IPAddr))
+                    .ToList();
+                var favoriteResults = await Task.WhenAll(favorites.Select(favorite =>
+                {
+                    var port = favorite.Port > 0 && favorite.Port <= 65535
+                        ? (int)favorite.Port
+                        : ProtocolConstants.DefaultPort;
+                    return DeviceManager.FindDeviceByIPAsync(favorite.IPAddr, port);
+                }));
+                foreach (var device in favoriteResults)
+                    DeviceManager.AddKnownDevices(device);
+                if (includeSubnetScan)
+                    await DeviceManager.SearchKnownDevicesAsync();
             }
-            await DeviceManager.SearchKnownDevicesAsync(ipList);//优先搜索收藏夹设备
-            SearchDevicesButtonIcon.Visibility = Visibility.Visible;
-            SearchDevicesButtonProgressRing.Visibility = Visibility.Collapsed;
-            KnownDeviceListView.ItemsSource = DeviceManager.KnownDevices;
-            SearchDevicesButtonIcon.Visibility = Visibility.Visible;
-        }
-
-        async Task SearchDevicesAsync()
-        {
-            DeviceManager.KnownDevices.Clear();
-            
-
-            await SearchFavoriteDevicesAsync();
-
-            SearchDevicesButtonIcon.Visibility = Visibility.Collapsed;
-            SearchDevicesButtonProgressRing.Visibility = Visibility.Visible;
-            await DeviceManager.SearchKnownDevicesAsync();
-            KnownDeviceListView.ItemsSource = null;
-            KnownDeviceListView.ItemsSource = DeviceManager.KnownDevices;
-            SearchDevicesButtonIcon.Visibility = Visibility.Visible;
-            SearchDevicesButtonProgressRing.Visibility = Visibility.Collapsed;
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Device search failed: " + ex.Message);
+            }
+            finally
+            {
+                RefreshKnownDevices();
+                SearchDevicesButtonIcon.Visibility = Visibility.Visible;
+                SearchDevicesButtonProgressRing.Visibility = Visibility.Collapsed;
+                _isSearching = false;
+            }
         }
 
         private async void FavoriteButton_Click(object sender, RoutedEventArgs e)
@@ -398,7 +403,10 @@ namespace UniversalSend.Views
 
         private async void KnownDeviceItemFavoriteButton_Click(object sender, RoutedEventArgs e)
         {
-            Device device = ((Button)sender).DataContext as Device;
+            var button = sender as Button;
+            var device = button == null ? null : button.DataContext as Device;
+            if (device == null)
+                return;
             await ProgramData.ContentDialogManager.ShowContentDialogAsync(new EditFavoriteItemControl(device));
         }
     }
