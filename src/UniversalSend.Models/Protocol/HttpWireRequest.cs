@@ -23,6 +23,7 @@ namespace UniversalSend.Models.Protocol
         public string Path { get; internal set; }
         public string RawTarget { get; internal set; }
         public string PeerAddress { get; internal set; }
+        public string PeerCertificateFingerprint { get; internal set; }
         public Dictionary<string, string> Headers { get; internal set; }
         public Dictionary<string, string> Query { get; internal set; }
         public HttpRequestBody Body { get; internal set; }

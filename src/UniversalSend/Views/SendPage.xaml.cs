@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -359,6 +359,8 @@ namespace UniversalSend.Views
         async Task SearchFavoriteDevicesAsync()
         {
             DeviceManager.KnownDevices.Clear();
+            await LocalSendRuntime.AnnounceAsync();
+            await Task.Delay(350);
             SearchDevicesButtonIcon.Visibility = Visibility.Collapsed;
             SearchDevicesButtonProgressRing.Visibility = Visibility.Visible;
             List<string> ipList = new List<string>();

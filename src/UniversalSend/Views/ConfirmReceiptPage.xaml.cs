@@ -1,52 +1,106 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+using System;
+using System.Collections.ObjectModel;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading.Tasks;
 using UniversalSend.Models;
-using UniversalSend.Models.Data;
-using UniversalSend.Models.HttpData;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using UniversalSend.Models.Protocol;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
-
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
 
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
+    public sealed class ConfirmFileItem
+    {
+        public string FileId { get; set; }
+        public string FileName { get; set; }
+        public string SizeText { get; set; }
+        public bool IsSelected { get; set; } = true;
+    }
+
     public sealed partial class ConfirmReceiptPage : Page
     {
-        SendRequestData SendRequestData { get; set; }
-
-        
+        public PendingUploadPreparation Pending { get; private set; }
+        public ObservableCollection<ConfirmFileItem> Files { get; } = new ObservableCollection<ConfirmFileItem>();
 
         public ConfirmReceiptPage()
         {
             this.InitializeComponent();
         }
 
-        
+        protected override void OnNavigatedTo(NavigationEventArgs e)
+        {
+            base.OnNavigatedTo(e);
+            Pending = e.Parameter as PendingUploadPreparation;
+            if (Pending == null)
+            {
+                SenderAliasTextBlock.Text = "传输请求已失效";
+                return;
+            }
+            SenderAliasTextBlock.Text = Pending.Sender == null || string.IsNullOrEmpty(Pending.Sender.Alias)
+                ? "未知设备"
+                : Pending.Sender.Alias;
+            var model = Pending.Sender == null ? "" : Pending.Sender.DeviceModel;
+            SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
+                ? $"想要发送 {Pending.Files.Count} 个文件"
+                : $"{model} · 想要发送 {Pending.Files.Count} 个文件";
+            Files.Clear();
+            foreach (var file in Pending.Files.Values)
+            {
+                Files.Add(new ConfirmFileItem
+                {
+                    FileId = file.Id,
+                    FileName = file.FileName,
+                    SizeText = StringHelper.GetByteUnit(file.Size),
+                });
+            }
+            FilesListView.ItemsSource = Files;
+        }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            ReceiveManager.ChosenOption = false;
-            Frame.GoBack();
+            if (Pending != null)
+                LocalSendRuntime.RejectIncomingUpload(Pending.SessionId);
+            if (Frame.CanGoBack)
+                Frame.GoBack();
         }
 
         private void AcceptButton_Click(object sender, RoutedEventArgs e)
         {
-            ReceiveManager.ChosenOption = true;
-            Frame.GoBack();
+            if (Pending == null)
+            {
+                if (Frame.CanGoBack) Frame.GoBack();
+                return;
+            }
+            var accepted = Files.Where(file => file.IsSelected).Select(file => file.FileId).ToList();
+            if (accepted.Count == 0)
+            {
+                HintTextBlock.Text = "请至少选择一个文件，或点击“拒绝”。";
+                return;
+            }
+            if (!LocalSendRuntime.AcceptIncomingUpload(Pending.SessionId, accepted))
+            {
+                if (Frame.CanGoBack)
+                    Frame.GoBack();
+                return;
+            }
+            // Do not rely on the root page reacting to an event after the UI thread
+            // unwinds; navigate directly from the page that owns the Accept click.
+            RuntimeLog.Write("Confirm accept session=" + Pending.SessionId + "; backstack-before=" +
+                              FormatBackStack());
+            Frame.Navigate(typeof(FileReceivingPage));
+            // Frame.BackStack contains only pages before the current one. Navigate first,
+            // then remove the ConfirmReceiptPage entry that this navigation just pushed,
+            // so "完成"/Back from the receiving page returns to RootPage, not to this page.
+            var backStack = Frame.BackStack;
+            if (backStack.Count > 0 && backStack[backStack.Count - 1].SourcePageType == typeof(ConfirmReceiptPage))
+                backStack.RemoveAt(backStack.Count - 1);
+            RuntimeLog.Write("Confirm accept navigated; current=" + Frame.CurrentSourcePageType.Name +
+                              "; backstack=" + FormatBackStack());
+        }
+
+        private string FormatBackStack()
+        {
+            return string.Join(">", Frame.BackStack.Select(entry => entry.SourcePageType.Name));
         }
     }
 }

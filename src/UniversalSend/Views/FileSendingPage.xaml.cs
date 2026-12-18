@@ -1,30 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+using System;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using UniversalSend.Controls;
 using UniversalSend.Models;
 using UniversalSend.Models.Data;
+using UniversalSend.Models.Protocol;
 using UniversalSend.Models.Tasks;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
-
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
 
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class FileSendingPage : Page
     {
         Device Device { get; set; }
@@ -32,69 +20,183 @@ namespace UniversalSend.Views
         public FileSendingPage()
         {
             this.InitializeComponent();
-            SendManager.SendStateChanged += SendManager_SendStateChanged;
-            
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
             Device = (Device)e.Parameter;
+            SendManager.SendStateChanged += SendManager_SendStateChanged;
             UpdateUI();
-            MainProgressBar.Maximum = SendTaskManager.SendTasks.Count;
+            MainProgressBar.Maximum = 100;
             await StartTaskAsync();
+        }
 
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            SendManager.SendStateChanged -= SendManager_SendStateChanged;
+            base.OnNavigatedFrom(e);
         }
 
         async Task StartTaskAsync()
         {
             LocalDeviceGrid.Children.Add(new DeviceItemControl(ProgramData.LocalDevice));
             ReceiveDeviceGrid.Children.Add(new DeviceItemControl(Device));
-            bool sendSendRequestSuccess = await SendTaskManager.SendSendRequestAsync(Device);
-            if(sendSendRequestSuccess == false)
+            string pin = null;
+            var pinAttempts = 0;
+            while (true)
             {
-                PrepareLabel.Text = "接收方拒绝了传输请求。";
-                return;
+                try
+                {
+                    var accepted = await SendTaskManager.SendSendRequestAsync(Device, pin);
+                    if (!accepted)
+                    {
+                        PrepareLabel.Text = "接收方没有接受任何文件。";
+                        return;
+                    }
+                    break;
+                }
+                catch (LocalSendException ex)
+                {
+                    if (ex.StatusCode == 401)
+                    {
+                        if (pinAttempts >= 3)
+                        {
+                            PrepareLabel.Text = "PIN 尝试次数过多，请稍后再试。";
+                            return;
+                        }
+                        var entered = await PromptPinAsync(ex.ServerMessage);
+                        if (entered == null)
+                        {
+                            PrepareLabel.Text = "已取消发送。";
+                            return;
+                        }
+                        pin = entered;
+                        pinAttempts++;
+                        continue;
+                    }
+                    if (ex.StatusCode == 403)
+                        PrepareLabel.Text = "接收方拒绝了传输请求。";
+                    else if (ex.StatusCode == 409)
+                        PrepareLabel.Text = "接收方正忙，请稍后重试。";
+                    else if (ex.StatusCode == 429)
+                        PrepareLabel.Text = "PIN 尝试次数过多，请稍后再试。";
+                    else
+                        PrepareLabel.Text = "无法开始传输：" + ex.Message;
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    PrepareLabel.Text = "无法连接接收方：" + ex.Message;
+                    return;
+                }
             }
             PrepareControls.Visibility = Visibility.Collapsed;
             SendingControls.Visibility = Visibility.Visible;
+            UpdateUI();
             await SendTaskManager.SendSendTasksAsync(Device);
+        }
+
+        private async Task<string> PromptPinAsync(string serverMessage)
+        {
+            var box = new PasswordBox { PlaceholderText = "6 位 PIN", MaxLength = 16 };
+            var panel = new StackPanel();
+            panel.Children.Add(new TextBlock
+            {
+                Text = "PIN 只用于本次传输，不会保存。",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+            panel.Children.Add(box);
+            var dialog = new ContentDialog
+            {
+                Title = string.Equals(serverMessage, "PIN required", StringComparison.Ordinal)
+                    ? "接收方需要 PIN"
+                    : "PIN 不正确，请重试",
+                Content = panel,
+                PrimaryButtonText = "继续发送",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            var result = await dialog.ShowAsync();
+            return result == ContentDialogResult.Primary && !string.IsNullOrEmpty(box.Password) ? box.Password : null;
         }
 
         private async void SendManager_SendStateChanged(object sender, EventArgs e)
         {
-            SendedItemsCount++;
-            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            try
             {
-                UpdateUI();
-            });
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdateUI);
+            }
+            catch { }
         }
-
-        int SendedItemsCount = 0;
 
         void UpdateUI()
         {
+            var tasks = SendTaskManager.SendTasks;
             FileSendingListView.ItemsSource = null;
-            FileSendingListView.ItemsSource = SendTaskManager.SendTasks;
-            if (SendedItemsCount == SendTaskManager.SendTasks.Count)
-            {
-                ProgressBarLabel.Text = "已完成";
-                FinishButton.Visibility = Visibility.Visible;
+            FileSendingListView.ItemsSource = tasks;
+            var total = tasks.Count;
+            var done = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Done);
+            var errors = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Error);
+            var canceled = tasks.Count(task => task.TaskState == SendTask.ReceiveTaskStates.Canceled);
+            var terminal = tasks.Count(task =>
+                task.TaskState == SendTask.ReceiveTaskStates.Done ||
+                task.TaskState == SendTask.ReceiveTaskStates.Error ||
+                task.TaskState == SendTask.ReceiveTaskStates.Canceled);
+            MainProgressBar.Maximum = 100;
+            MainProgressBar.Value = total == 0 ? 0 : tasks.Average(task => task.TransferProgress);
+            MainProgressBar.ShowError = terminal == total && total > 0 && done != total && canceled == 0;
+            CancelButton.Visibility = terminal < total || total == 0 ? Visibility.Visible : Visibility.Collapsed;
+            FinishButton.Visibility = terminal == total && total > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (SendingControls.Visibility != Visibility.Visible && total > 0 && terminal < total)
                 CancelButton.Visibility = Visibility.Collapsed;
 
+            if (total == 0)
+            {
+                ProgressBarLabel.Text = "";
             }
-            MainProgressBar.Value = SendedItemsCount;
+            else if (terminal < total)
+            {
+                ProgressBarLabel.Text = $"已完成 {done}/{total}";
+            }
+            else if (done == total)
+            {
+                PageHeader.Text = "发送完成";
+                ProgressBarLabel.Text = "已完成";
+            }
+            else if (canceled > 0 && done == 0 && errors == 0)
+            {
+                PageHeader.Text = "传输已取消";
+                ProgressBarLabel.Text = "已取消";
+            }
+            else
+            {
+                PageHeader.Text = done > 0 ? "部分文件发送失败" : "发送失败";
+                var firstError = tasks.FirstOrDefault(task => !string.IsNullOrEmpty(task.ErrorMessage));
+                ProgressBarLabel.Text = firstError == null
+                    ? $"成功 {done}/{total}，失败或取消 {total - done}/{total}"
+                    : $"成功 {done}/{total}：" + firstError.ErrorMessage;
+            }
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            Frame.GoBack();
+            if (SendingControls.Visibility == Visibility.Visible)
+            {
+                CancelButton.IsEnabled = false;
+                SendTaskManager.CancelSending();
+                return;
+            }
+            if (Frame.CanGoBack)
+                Frame.GoBack();
         }
 
         private void FinishButton_Click(object sender, RoutedEventArgs e)
         {
             SendTaskManager.SendTasks.Clear();
-            Frame.GoBack();
+            if (Frame.CanGoBack)
+                Frame.GoBack();
         }
     }
 }

@@ -1,33 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using UniversalSend.Controls.ContentDialogControls;
 using UniversalSend.Models;
-using UniversalSend.Services;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using UniversalSend.Models.Protocol;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
 
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
-
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class RootPage15063 : Page
     {
-
         bool isInited = false;
 
         public RootPage15063()
@@ -58,7 +43,8 @@ namespace UniversalSend.Views
             {
                 isInited = true;
                 StartHttpServerAsync();
-                ReceiveManager.SendRequestReceived += ReceiveManager_SendRequestReceived;
+                LocalSendRuntime.IncomingUploadRequested += LocalSendRuntime_IncomingUploadRequested;
+                LocalSendRuntime.IncomingUploadAutoAccepted += LocalSendRuntime_IncomingUploadAutoAccepted;
                 SendManager.SendPrepared += SendManager_SendPrepared;
                 NavigateHelper.NavigateToHistoryPageEvent += NavigateHelper_NavigateToHistoryPageEvent;
             }
@@ -84,18 +70,37 @@ namespace UniversalSend.Views
             });
         }
 
-        private async void ReceiveManager_SendRequestReceived(object sender, EventArgs e)
+        private async void LocalSendRuntime_IncomingUploadRequested(PendingUploadPreparation pending)
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                Frame.Navigate(typeof(FileReceivingPage),sender);
+                if (Frame.CurrentSourcePageType != typeof(ConfirmReceiptPage))
+                    Frame.Navigate(typeof(ConfirmReceiptPage), pending);
+            });
+        }
+
+        private async void LocalSendRuntime_IncomingUploadAutoAccepted()
+        {
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                var backStack = Frame.BackStack;
+                if (backStack.Count > 0 && backStack[backStack.Count - 1].SourcePageType == typeof(ConfirmReceiptPage))
+                    backStack.RemoveAt(backStack.Count - 1);
+                if (Frame.CurrentSourcePageType != typeof(FileReceivingPage))
+                    Frame.Navigate(typeof(FileReceivingPage));
             });
         }
 
         async Task StartHttpServerAsync()
         {
-            ProgramData.ServiceServer = new ServiceHttpServer();
-            await ((ServiceHttpServer)ProgramData.ServiceServer).StartHttpServerAsync((int)Settings.GetSettingContent(Settings.Network_Port));
+            try
+            {
+                await LocalSendRuntime.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("LocalSend server failed to start: " + ex.Message);
+            }
         }
     }
 }

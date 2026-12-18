@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -7,15 +7,15 @@
   IgnorableNamespaces="uap mp">
 
   <Identity
-    Name="PigeonMing.UniversalSend"
-    Publisher="CN=40BCA14A-EEC5-4086-9CC1-FB1A9BFCC6D0"
-    Version="1.0.2.0" />
+    Name="io.github.iwinoid.UniversalSend"
+    Publisher="CN=Win10MProbe"
+    Version="1.0.2.7" />
 
   <mp:PhoneIdentity PhoneProductId="1f271639-57da-4d20-90bd-85d05bd921fd" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>UniversalSend</DisplayName>
-    <PublisherDisplayName>Pigeon_Ming</PublisherDisplayName>
+    <DisplayName>UniversalSend Extended</DisplayName>
+    <PublisherDisplayName>iwinoid</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -32,7 +32,7 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="UniversalSend.App">
       <uap:VisualElements
-        DisplayName="UniversalSend"
+        DisplayName="UniversalSend Extended"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="UniversalSend"

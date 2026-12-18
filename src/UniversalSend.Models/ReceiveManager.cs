@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -23,7 +23,18 @@ namespace UniversalSend.Models
             On,
         }
 
-        public static QuickSaveMode QuickSave { get; set; } = QuickSaveMode.Off;
+        private static QuickSaveMode _quickSave = QuickSaveMode.Off;
+
+        public static QuickSaveMode QuickSave
+        {
+            get { return _quickSave; }
+            set
+            {
+                _quickSave = value;
+                if (Settings.UserSettings != null)
+                    Settings.SetSetting(Settings.Receive_QuickSave, (int)value);
+            }
+        }
 
         public static bool? ChosenOption { get; set; }
 

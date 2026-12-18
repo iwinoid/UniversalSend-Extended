@@ -4,7 +4,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +19,7 @@ namespace UniversalSend.Models.Protocol
     /// <summary>
     /// Small in-repo HTTP/1.1 server for the fixed LocalSend routes. It always closes
     /// the connection after one request and streams request bodies without buffering
-    /// whole uploads. Plain HTTP only; TLS is layered separately once measured.
+    /// whole uploads. Can optionally layer TLS/mTLS over the same connection loop.
     /// </summary>
     public sealed class HttpWireServer : IDisposable
     {
@@ -24,6 +27,8 @@ namespace UniversalSend.Models.Protocol
         private readonly IPAddress _bindAddress;
         private readonly int _requestedPort;
         private readonly int _maxHeaderBytes;
+        private readonly X509Certificate2 _tlsCertificate;
+        private readonly bool _requireClientCertificate;
         private readonly SemaphoreSlim _connectionSlots;
         private readonly object _connectionsGate = new object();
         private readonly HashSet<TcpClient> _clients = new HashSet<TcpClient>();
@@ -33,7 +38,8 @@ namespace UniversalSend.Models.Protocol
         private Task _acceptLoop;
 
         public HttpWireServer(HttpWireHandler handler, IPAddress bindAddress = null,
-            int port = ProtocolConstants.DefaultPort, int maxConnections = 32, int maxHeaderBytes = 32768)
+            int port = ProtocolConstants.DefaultPort, int maxConnections = 32, int maxHeaderBytes = 32768,
+            X509Certificate2 tlsCertificate = null, bool requireClientCertificate = true)
         {
             if (handler == null) throw new ArgumentNullException(nameof(handler));
             if (maxConnections <= 0) throw new ArgumentOutOfRangeException(nameof(maxConnections));
@@ -42,12 +48,15 @@ namespace UniversalSend.Models.Protocol
             _bindAddress = bindAddress ?? IPAddress.Any;
             _requestedPort = port;
             _maxHeaderBytes = maxHeaderBytes;
+            _tlsCertificate = tlsCertificate;
+            _requireClientCertificate = requireClientCertificate;
             // One extra slot is held by the accept loop while waiting for a connection.
             _connectionSlots = new SemaphoreSlim(maxConnections + 1, maxConnections + 1);
         }
 
         public int Port { get; private set; }
         public bool IsRunning { get; private set; }
+        public bool IsTlsEnabled { get { return _tlsCertificate != null; } }
 
         public void Start()
         {
@@ -163,62 +172,88 @@ namespace UniversalSend.Models.Protocol
             try
             {
                 using (client)
-                using (var stream = client.GetStream())
                 {
-                    HttpWireRequest request;
-                    var endpoint = client.Client.RemoteEndPoint as IPEndPoint;
-                    var peer = endpoint == null ? "" : NormalizeAddress(endpoint.Address);
-                    var input = new HttpBufferedInput(stream);
-                    try
+                    Stream stream;
+                    string peerCertificateFingerprint = null;
+                    var networkStream = client.GetStream();
+                    if (_tlsCertificate == null)
                     {
-                        request = await ReadRequestAsync(stream, input, peer, cancellationToken).ConfigureAwait(false);
+                        stream = networkStream;
                     }
-                    catch (HttpWireException ex)
+                    else
                     {
-                        await TryWriteErrorAsync(stream, ex.StatusCode, ex.Message, cancellationToken).ConfigureAwait(false);
-                        return;
+                        var sslStream = new SslStream(networkStream, false, ValidateClientCertificate);
+                        try
+                        {
+                            await sslStream.AuthenticateAsServerAsync(_tlsCertificate, _requireClientCertificate,
+                                SslProtocols.Tls12, false).ConfigureAwait(false);
+                        }
+                        catch (AuthenticationException) { sslStream.Dispose(); return; }
+                        catch (IOException) { sslStream.Dispose(); return; }
+                        catch (OperationCanceledException) { sslStream.Dispose(); return; }
+                        catch (ObjectDisposedException) { sslStream.Dispose(); return; }
+                        catch (SocketException) { sslStream.Dispose(); return; }
+                        stream = sslStream;
+                        peerCertificateFingerprint = GetCertificateFingerprint(sslStream.RemoteCertificate);
                     }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    using (stream)
                     {
-                        return;
-                    }
-                    catch (IOException)
-                    {
-                        return;
-                    }
+                        HttpWireRequest request;
+                        var endpoint = client.Client.RemoteEndPoint as IPEndPoint;
+                        var peer = endpoint == null ? "" : NormalizeAddress(endpoint.Address);
+                        var input = new HttpBufferedInput(stream);
+                        try
+                        {
+                            request = await ReadRequestAsync(stream, input, peer, peerCertificateFingerprint,
+                                cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (HttpWireException ex)
+                        {
+                            await TryWriteErrorAsync(stream, ex.StatusCode, ex.Message, cancellationToken).ConfigureAwait(false);
+                            return;
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        catch (IOException)
+                        {
+                            return;
+                        }
 
-                    if (request == null)
-                        return;
+                        if (request == null)
+                            return;
 
-                    HttpWireResponse response;
-                    try
-                    {
-                        response = await _handler(request, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (HttpWireException ex)
-                    {
-                        response = HttpWireResponse.Error(ex.StatusCode, ex.Message);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        return;
-                    }
-                    catch (Exception)
-                    {
-                        response = HttpWireResponse.Error(500, "Internal server error");
-                    }
-                    if (response == null)
-                        response = HttpWireResponse.Error(500, "Internal server error");
+                        HttpWireResponse response;
+                        try
+                        {
+                            response = await _handler(request, cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (HttpWireException ex)
+                        {
+                            response = HttpWireResponse.Error(ex.StatusCode, ex.Message);
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        catch (Exception)
+                        {
+                            response = HttpWireResponse.Error(500, "Internal server error");
+                        }
+                        if (response == null)
+                            response = HttpWireResponse.Error(500, "Internal server error");
 
-                    try
-                    {
-                        await WriteResponseAsync(stream, response, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) { }
-                    catch (IOException) { }
-                    catch (ObjectDisposedException) { }
+                        try
+                        {
+                            await WriteResponseAsync(stream, response, cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) { }
+                        catch (IOException) { }
+                        catch (ObjectDisposedException) { }
 
-                    await DrainForReuseOrCloseAsync(request, cancellationToken).ConfigureAwait(false);
+                        await DrainForReuseOrCloseAsync(request, cancellationToken).ConfigureAwait(false);
+                    }
                 }
             }
             catch (OperationCanceledException) { }
@@ -236,8 +271,54 @@ namespace UniversalSend.Models.Protocol
             }
         }
 
-        private async Task<HttpWireRequest> ReadRequestAsync(NetworkStream stream, HttpBufferedInput input,
-            string peer, CancellationToken cancellationToken)
+        private static bool ValidateClientCertificate(object sender, X509Certificate certificate, X509Chain chain,
+            SslPolicyErrors sslPolicyErrors)
+        {
+            if (certificate == null)
+                return false;
+            // Peers use self-signed certificates without SANs; identity is pinned by SHA-256 fingerprint.
+            var allowedErrors = SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch;
+            if ((sslPolicyErrors & ~allowedErrors) != SslPolicyErrors.None)
+                return false;
+            try
+            {
+                var x509 = ToCertificate2(certificate);
+                var now = DateTime.UtcNow;
+                return now >= x509.NotBefore.ToUniversalTime() && now <= x509.NotAfter.ToUniversalTime();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string GetCertificateFingerprint(X509Certificate certificate)
+        {
+            if (certificate == null)
+                return null;
+            try
+            {
+                var x509 = ToCertificate2(certificate);
+                return ProtocolCrypto.CertificateFingerprint(x509.RawData);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static X509Certificate2 ToCertificate2(X509Certificate certificate)
+        {
+            var x509 = certificate as X509Certificate2;
+            if (x509 != null)
+                return x509;
+            // On .NET Native the SslStream callback can hand us a base X509Certificate that is
+            // not an X509Certificate2. Export DER and re-parse, as the TLS probe did.
+            return new X509Certificate2(certificate.Export(X509ContentType.Cert));
+        }
+
+        private async Task<HttpWireRequest> ReadRequestAsync(Stream stream, HttpBufferedInput input,
+            string peer, string peerCertificateFingerprint, CancellationToken cancellationToken)
         {
             var headerBytes = await input.ReadHeaderBlockAsync(_maxHeaderBytes, cancellationToken).ConfigureAwait(false);
             if (headerBytes == null)
@@ -333,6 +414,7 @@ namespace UniversalSend.Models.Protocol
                 Path = path,
                 RawTarget = target,
                 PeerAddress = peer,
+                PeerCertificateFingerprint = peerCertificateFingerprint,
                 Headers = headers,
                 Query = query,
                 Body = new HttpRequestBody(bodyStream, chunked ? (long?)null : contentLength),
@@ -376,7 +458,7 @@ namespace UniversalSend.Models.Protocol
             return result;
         }
 
-        private async Task TryWriteErrorAsync(NetworkStream stream, int statusCode, string message,
+        private async Task TryWriteErrorAsync(Stream stream, int statusCode, string message,
             CancellationToken cancellationToken)
         {
             try
@@ -387,7 +469,7 @@ namespace UniversalSend.Models.Protocol
             catch { }
         }
 
-        private static async Task WriteResponseAsync(NetworkStream stream, HttpWireResponse response,
+        private static async Task WriteResponseAsync(Stream stream, HttpWireResponse response,
             CancellationToken cancellationToken)
         {
             var body = response.Body ?? Array.Empty<byte>();
@@ -474,12 +556,12 @@ namespace UniversalSend.Models.Protocol
 
         private sealed class HttpBufferedInput
         {
-            private readonly NetworkStream _stream;
+            private readonly Stream _stream;
             private readonly byte[] _buffer = new byte[8192];
             private int _start;
             private int _end;
 
-            public HttpBufferedInput(NetworkStream stream)
+            public HttpBufferedInput(Stream stream)
             {
                 _stream = stream;
             }

@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="UniversalSend.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -29,7 +29,6 @@
                 <StackPanel Name="LabSettingsStackPanel">
                     
                 </StackPanel>
-                <Button Margin="0,4,0,8" Content="开发者选项" Name="NavigateToDevPageButton" Visibility="Collapsed" Click="NavigateToDevPageButton_Click"/>
                 <TextBlock Text="关于" Style="{ThemeResource SubtitleTextBlockStyle}"/>
 
                 <settingcontrols:AboutControl/>

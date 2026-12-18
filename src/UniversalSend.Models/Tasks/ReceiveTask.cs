@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -33,6 +33,22 @@ namespace UniversalSend.Models.Tasks
         public InfoData sender { get; set; }
 
         public ReceiveTaskStates TaskState { get; set; } = ReceiveTaskStates.Wating;
+
+        public double TransferProgress { get; set; }
+
+        public string ErrorMessage { get; set; }
+
+        public string ProgressText
+        {
+            get
+            {
+                if (TaskState == ReceiveTaskStates.Done)
+                    return "100%";
+                if (TaskState == ReceiveTaskStates.Wating)
+                    return "";
+                return Math.Max(0, Math.Min(100, (int)Math.Round(TransferProgress))) + "%";
+            }
+        }
     }
 
     

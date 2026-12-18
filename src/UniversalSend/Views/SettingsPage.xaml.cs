@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -66,6 +66,19 @@ namespace UniversalSend.Views
             NetworkSettingsStackPanel.Children.Add(new SettingsItemControl(LocalizeManager.GetLocalizedString("Settings_Network_DeviceModel")/*"设备型号"*/, new TextSettingControl(Settings.Network_DeviceModel)));
             NetworkSettingsStackPanel.Children.Add(new SettingsItemControl(LocalizeManager.GetLocalizedString("Settings_Network_Port")/*"端口"*/, new NumberSettingControl(Settings.Network_Port)));//替换为NumberBox
             NetworkSettingsStackPanel.Children.Add(new SettingsItemControl(LocalizeManager.GetLocalizedString("Settings_Network_MulticastAddress")/*"多线程广播"*/, new TextSettingControl(Settings.Network_MulticastAddress)));
+            var encryptionToggle = new ToggleSwitchSettingsControl(Settings.Network_Encryption);
+            encryptionToggle.Toggled += async (sender, enabled) =>
+            {
+                try
+                {
+                    await LocalSendRuntime.RestartAsync();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("Restart LocalSend server after encryption change failed: " + ex.Message);
+                }
+            };
+            NetworkSettingsStackPanel.Children.Add(new SettingsItemControl("加密传输（HTTPS）", encryptionToggle));
         }
 
         void InitLabControls()
@@ -77,11 +90,6 @@ namespace UniversalSend.Views
         {
             
 
-        }
-
-        private void NavigateToDevPageButton_Click(object sender, RoutedEventArgs e)
-        {
-            Frame.Navigate(typeof(DevPage));
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
