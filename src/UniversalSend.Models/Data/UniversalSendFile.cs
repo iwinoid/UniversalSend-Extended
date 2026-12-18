@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -23,9 +23,9 @@ namespace UniversalSend.Models.Data
         public static UniversalSendFile CreateUniversalSendFileFromText(string text)
         {
             UniversalSendFile universalSendFile = new UniversalSendFile();
-            universalSendFile.FileType = "text";
+            universalSendFile.FileType = "text/plain";
             universalSendFile.Text = text;
-            universalSendFile.Size = Encoding.ASCII.GetBytes(text).Length;
+            universalSendFile.Size = Encoding.UTF8.GetBytes(text).Length;
             universalSendFile.Id = Guid.NewGuid().ToString();
             universalSendFile.FileName = universalSendFile.Id + ".txt";
             return universalSendFile;

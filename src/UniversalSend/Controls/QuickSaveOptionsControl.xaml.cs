@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,27 +23,33 @@ namespace UniversalSend.Controls
         public QuickSaveOptionsControl()
         {
             this.InitializeComponent();
+            SyncSelection();
+        }
+
+        private void SyncSelection()
+        {
+            var mode = ReceiveManager.QuickSave;
+            OffButton.IsChecked = mode == ReceiveManager.QuickSaveMode.Off;
+            FavoritesButton.IsChecked = mode == ReceiveManager.QuickSaveMode.Favorites;
+            OnButton.IsChecked = mode == ReceiveManager.QuickSaveMode.On;
         }
 
         private void OffButton_Click(object sender, RoutedEventArgs e)
         {
-            FavoritesButton.IsChecked = OnButton.IsChecked = false;
-            OffButton.IsChecked = true;
             ReceiveManager.QuickSave = ReceiveManager.QuickSaveMode.Off;
+            SyncSelection();
         }
 
         private void OnButton_Click(object sender, RoutedEventArgs e)
         {
-            FavoritesButton.IsChecked = OffButton.IsChecked = false;
-            OnButton.IsChecked = true;
             ReceiveManager.QuickSave = ReceiveManager.QuickSaveMode.On;
+            SyncSelection();
         }
 
         private void FavoritesButton_Click(object sender, RoutedEventArgs e)
         {
-            OffButton.IsChecked = OnButton.IsChecked = false;
-            FavoritesButton.IsChecked = true;
             ReceiveManager.QuickSave = ReceiveManager.QuickSaveMode.Favorites;
+            SyncSelection();
         }
     }
 }

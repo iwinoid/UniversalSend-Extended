@@ -1,49 +1,130 @@
 # UniversalSend
 
-UWP平台的第三方LocalSend客户端
+UWP 平台的第三方 LocalSend 客户端（Windows 10 Mobile / Windows 10 15063+）。
 
-本项目基于LocalSend协议[localsend/protocol](https://github.com/localsend/protocol)开发
+> **当前分支状态（2026-12-18，WIP）：** 已从旧的 v1/restup 实现迁移到 **LocalSend v2.2 稳定协议**，并接入 **HTTPS/mTLS + 设备自签证书**。协议测试 110/110 通过；ARM 包已在真机 Lumia 950 XL（Win10M 15254.603）上安装运行，已完成 UDP 发现、HTTPS 双向注册及 **官方 LocalSend ↔ 950 XL 两个方向的 HTTPS 文件传输**。**尚未发布**：正式发行者证书/签名与部分功能仍未完成（见下）。
 
-运行要求：
+## 这一版做了什么
 
--  系统版本：Windows 10（15063及以上）
+- **v2.2 协议核心**（`src/UniversalSend.Models/Protocol/`）
+  - DTO、`/api/localsend/v2/info`、`register`、`prepare-upload`、`upload`、`cancel`
+  - 单一全局接收会话、待确认/活动两阶段、source-IP/session/file-token 绑定
+  - PIN 缺失/错误/三次后 429、400/401/403/409/413/422/429/500 状态语义
+  - SHA-256 校验（可选字段，提供则验证）、声明大小校验、校验失败重试（最多 3 次）
+  - 流式拷贝与增量哈希；HTTP 请求体支持 Content-Length 与 chunked、Expect: 100-continue
+  - 纯标准库/C# 的 HTTP/1.1 服务端（替代 restup）+ 发送端
+- **HTTPS / mTLS**（默认开启，可在设置里关闭）
+  - 首次启动真机本地生成 RSA-2048 自签 X.509 v3 证书（`CN=LocalSend User`，SHA256withRSA；EKU serverAuth+clientAuth），持久化在 App LocalState，不内嵌私钥、不写日志。
+  - 服务端：`SslStream` 4.3.2 + TLS 1.2，要求客户端证书；接受任意有效自签证书，再在 `register`/`prepare-upload` 中把声明指纹与该连接的客户端证书 SHA-256 比对（不匹配：register 忽略且仍 200；prepare 返回 403）。
+  - 客户端：`Windows.Web.Http.HttpClient` + `HttpBaseProtocolFilter`，按对端 fingerprint 校验服务器证书 SHA-256，并使用本机 WinRT 导入的客户端证书（mTLS）。
+  - 明文 HTTP 仍保留用于关掉加密的对端；UDP announce、注册、`/info` 都按当前模式使用 `https` 或 `http`。
+  - 设备指纹在 HTTPS 模式下是证书 DER 的 SHA-256（大写 hex）；HTTP 模式仍用持久随机指纹。
+- **UWP App 接入**
+  - UDP 组播 `224.0.0.167:53317` 发现 + HTTP/HTTPS 扫描 fallback
+  - 接收确认页：显示发送方/文件列表，可勾选部分接受或拒绝；接受后直接跳接收页，不再依赖根页事件
+  - 快速保存三档：关 / 收藏夹（按收藏设备 IP 自动接受）/ 开（全部自动接受）；已持久化
+  - 接收进度、错误/取消状态、历史记录；写入临时文件后提交到接收目录并做安全文件名/去重
+  - 发送端准备/上传/取消；PIN 提示；逐文件进度；HTTP 错误不再被吞掉
+  - 默认别名读取手机自定义设备名（`EasClientDeviceInformation.FriendlyName`）；`deviceModel` 读取厂商名（`SystemManufacturer`）；旧默认值自动迁移一次
+  - 文本发送/接收为 v2 文件（MIME `text/plain`）；`fileType` 使用 MIME 而非扩展名
+  - 诊断日志写到 App `LocalState\runtime.log`（不会记录 token/PIN/私钥；可在 Device Portal 的 LocalAppData→LocalState 查看）
+- **工程清理**
+  - 移除了对仓库外 restup 的 ProjectReference 与旧 `UniversalSend.Services` 项目
+  - 新增 `src/ThirdParty/ThreadPoolShim/`（TLS 所需，小二进制 + 来源说明）；NuGet 包、证书与 shim 均由 README 构建步骤还原
 
-- 系统架构：x86，x64，arm32，arm64（arm64需自行编译）
+## 已验证 / 尚未完成（重要）
 
-- 各平台兼容情况：
-  
-  | 平台名称       | 状态        | 备注                                         |
-  | ---------- | --------- | ------------------------------------------ |
-  | Desktop    | ✔️完全可用    |                                            |
-  | Mobile     | ✔️完全可用    | 已对界面进行优化                                   |
-  | Xbox       | ⚠️可用，但不稳定 | 在某些设备上接收功能不起作用 |
-  | SurfaceHub | ❓未知       |                                            |
-  | Hololens   | ✔️完全可用    |                                            |
-  | IoT        | ❓未知       |                                            |
+已验证：
+- 主机测试 **110/110**：原有 v2.2/HTTP 集成 + 新增自签证书/PKCS#12 测试（真实 xUnit 与 Windows `X509Certificate2` 校验）。
+- 真机 Lumia 950 XL（Win10M `15254.603` ARM）：ARM Release 包安装、启动；`/v2/info` 通过 HTTPS 返回证书指纹 `9B94DDF3997EBEDCA11BA35AB8BACE406A217BEB20542D0552F607DFEAA74A05`。
+- 真机 HTTPS **服务端 mTLS**：主机自签客户端证书握手成功（`mutual=True, Tls12`）→ 200；不带客户端证书没有响应。
+- 真机 HTTPS **客户端**：主机临时 HTTPS LocalSend 设备发 announce → 950 XL 通过 WinRT HTTPS 注册，主机看到客户端证书指纹与设备身份一致；随后 950 XL 也成功 HTTPS 注册到 PC 官方 LocalSend 1.19.2（响应中的中文别名 `蛟龙16 Pro` 正确解码）。
+- 真机 **UDP 发现**：收到局域网 announce 并完成注册；此前 `GetDataReader()` 后误用 `LoadAsync` 在 Win10M 上抛错的 bug 已修复。局域网中的官方 LocalSend 也已通过 HTTPS 成功向 950 XL 注册。
+- **真机完整 HTTPS 传输**：PC 官方 LocalSend → 950 XL 经 HTTPS 发送并保存（runtime.log `Prepare-upload received` → `Accepted incoming upload` → `Upload finished`）；950 XL → PC 官方经 HTTPS 发送成功，官方接收历史出现来自 `Lumia 950xl` 的截图文件（`wp_ss_20261218_0004/0005/0006.png` 等，19:55:51Z）。
+- **确认页返回修复经用户复测**：`1.0.2.7` 中接受 → 接收完成 → 点“完成”已能回到接收主页；日志记录 `backstack-before=MainPage>RootPage15063`、导航后 `current=FileReceivingPage`、完成后 `backstack=MainPage>RootPage15063`。
 
-已实现的功能：
+仍未完成：
+- **接收端 PIN 设置 UI**（协议/状态机已支持，服务端当前 `pin: null`）。
+- 接收文本的展示、download/web-share API、多语言；v3/WebRTC（官方 1.19.2 未启用 v3）。
+- 真机 `quick save` 自动接受、确认页部分接受/拒绝、取消、校验失败重试等边角场景仍需逐项手测。
+- 发布前：`Package.appxmanifest` 的 `Publisher` 仍是测试签名证书 `CN=Win10MProbe`、`Name` 已改为自己的 `io.github.iwinoid.UniversalSend`；需换正式发行者证书并恢复/确认版本号。
+- 证书私钥在 App LocalState 的 PFX 中；PFX 使用 legacy TripleDES/SHA-1 包壳（Win10M 能导入），证书本身为 SHA-256/RSA。固定 PFX 密码不是秘密。
+- x86 Debug 测试包还是 1.0.2.0（未包含 TLS）；当前真机验证包是 ARM Release 1.0.2.7。
 
-* [x] 接收文件
-- [x] 发送文件、文本
-- [x] 设备收藏夹
-- [x] 作为其它UWP应用的文件选取器位置
-- [x] 通过系统分享api传输
+## 构建
 
-待实现的功能：
+### 环境
 
-* [ ] 接收文本
-* [ ] 接收前确认
-- [ ] 多语言支持
-* [ ] 对HTTPS的支持
-- [ ] 显示单个文件传输的进度
-- [ ] 处理发送文件的FileType
-* [ ] 对LocalSend协议V2的支持
+- Visual Studio 2019 16.11（UWP workload，.NET Native 1.7）与 Windows 10 SDK **10.0.19041.0**
+- 测试需要 .NET SDK 10（`dotnet test`），xUnit / Newtonsoft.Json / `System.Net.Security 4.3.2` 等由 NuGet 还原
+- 项目 `TargetPlatformMinVersion` 为 10.0.15063.0；默认 `TargetPlatformVersion` 为 10.0.19041.0
 
-练手项目，代码风格及其狂野，不喜勿喷！
+### 主机协议测试
 
-开源项目引用：
+```powershell
+cd D:\Documents\proj\Harness\UniversalSend-Extended
+dotnet test tests\UniversalSend.Protocol.Tests\UniversalSend.Protocol.Tests.csproj --nologo
+```
 
-| 功能      | 项目名称及连接                                                                                                               |
-| ------- | --------------------------------------------------------------------------------------------------------------------- |
-| 收发协议    | [localsend/protocol](https://github.com/localsend/protocol)                                                           |
-| HTTP服务器 | [tomkuijsten/restup](https://github.com/tomkuijsten/restup)<br>有所修改，[查看修改后的副本](https://github.com/Pigeon-Ming/restup) |
+当前基线：**110/110 通过**。测试项目链接 `src/UniversalSend.Models/Protocol/**/*.cs` 同一份生产源码（外加协议测试），覆盖客户端、回环 HTTP 服务端、router、接收状态机、证书/PKCS#12 生成。
+
+### 构建 UWP 测试包
+
+项目默认 `AppxBundle=Never`、`AppxPackageSigningEnabled=False`，所以默认产出未签名 `.appx`，需要外部 `signtool` 签名后才能给设备安装。
+
+> **本机注意：** 仓库位于 `D:\Documents\...` 时，VS2019 的 appx 打包阶段可能把输出 DLL 当成 Internet/受限区域文件并报 `MSB3821`。源码留在本仓库，构建时复制到 `Documents` 之外的普通目录即可：
+
+```powershell
+$repo  = 'D:\Documents\proj\Harness\UniversalSend-Extended'
+$build = 'D:\DSH-Win10M-Lab\build\UniversalSend-Extended'
+robocopy $repo $build /E /XD .git bin obj
+
+$msb = 'D:\Program Files\VS2019\MSBuild\Current\Bin\MSBuild.exe'
+Push-Location $build
+& $msb 'src\UniversalSend\UniversalSend.csproj' /t:Restore /p:RestorePackagesPath='D:\DSH-Win10M-Lab\us-packages' /nologo
+# x86 Debug（模拟器用；当前尚未带最新 TLS 改动，需自行重建）
+& $msb 'src\UniversalSend\UniversalSend.csproj' /t:Build /p:Configuration=Debug /p:Platform=x86 /p:RestorePackagesPath='D:\DSH-Win10M-Lab\us-packages' /nologo
+# ARM Release（Lumia 950 XL 用，当前验证版本）
+& $msb 'src\UniversalSend\UniversalSend.csproj' /t:Build /p:Configuration=Release /p:Platform=ARM /p:RestorePackagesPath='D:\DSH-Win10M-Lab\us-packages' /nologo
+Pop-Location
+```
+
+TLS 依赖已写进项目：`System.Net.Security 4.3.2`、`System.Security.Principal.Windows 4.3.0`、`System.Threading 4.3.0`、`System.Threading.ThreadPool 4.3.0`；由于 legacy UWP 的 RID 资产问题，`System.Net.Security.dll` 的 Windows 实现和 `ThreadPoolShim` 作为 Content 拷入 Appx。`src/ThirdParty/ThreadPoolShim/README.md` 说明了 shim 的来源/身份。
+
+包输出在 `src\UniversalSend\AppPackages\...`（依赖在 `Dependencies\<arch>`）。签名证书 Subject 必须等于 `Package.appxmanifest` 的 `Publisher`。当前实验签名：证书 Subject `CN=Win10MProbe`（当前用户代码签名证书），**发布前应换成正式证书并修正 Publisher**。
+
+实验室里当前已签名的包（不属于源码）：
+- 最新真机：`D:\DSH-Win10M-Lab\signed\UniversalSend_1.0.2.7_ARM-signed.appx`
+- 旧 x86：`D:\DSH-Win10M-Lab\signed\UniversalSend_1.0.2.0_x86_Debug-signed.appx`
+
+## 代码结构
+
+| 路径 | 作用 |
+| --- | --- |
+| `src/UniversalSend.Models/Protocol/` | 纯 C# v2.2 协议核心：DTO、接收状态机、流式 IO、HTTP 服务端、客户端接口/实现、路由、DER/X.509/PKCS#12 身份生成；同源被测试项目链接 |
+| `src/UniversalSend.Models/Tls/` | UWP HTTPS：`TlsDeviceContext`（身份加载/持久化/WinRT 证书导入）、`WinRtLocalSendV2Client`（Windows.Web.Http mTLS+指纹校验）、HTTP/HTTPS 分发客户端 |
+| `src/UniversalSend.Models/LocalSendRuntime.cs` | UWP 宿主：服务启停、UDP 发现、接收确认、文件目标、历史记录、设置/指纹、诊断日志 |
+| `src/UniversalSend.Models/Tasks/SendTask.cs` | 发送任务与 v2.2 prepare/upload/cancel 编排 |
+| `src/UniversalSend/Views/` | 原有 UWP 页面；`ConfirmReceiptPage`、`FileReceivingPage`、`FileSendingPage` 已接新协议 |
+| `src/UniversalSend.Models/ReceiveManager.cs` | 快速保存模式（Off/Favorites/On）与会话辅助 |
+| `src/UniversalSend/Controls/QuickSaveOptionsControl.xaml(.cs)` | 接收页快速保存三档控件（持久化） |
+| `tests/UniversalSend.Protocol.Tests/` | net10 xUnit 主机测试 |
+
+## 外部参考（不是构建依赖）
+
+以下目录是开发时拉取的只读参考，克隆仓库本身不依赖它们：
+- `..\localsend-protocol` — 官方 v2.2 规范与 v3 时序图
+- `..\localsend-reference` — 官方 LocalSend 1.19.2+67 源码快照
+- `..\restup` — 旧实现依赖，**已不再使用**
+
+## 已知问题/下一步
+
+1. 逐项验证快速保存自动接受/收藏夹模式、部分接受/拒绝、取消、校验失败重试等边界 UI。
+2. 接收 PIN 设置 UI、恢复文本/历史展示、download API。
+3. 清理测试期临时目录、主机 TlsProbe 安装/测试证书信任与测试改写（实验室 `ls-https-harness` 等）；PC 官方 `flutter.ls_https` 本次被改为 `true`（可保留或恢复）。
+4. 发布前换正式代码签名证书、恢复正式 Publisher、按需更新包名/版本号，更新屏/图标/发布说明。
+5. 目前的 UDP 发现修复后每个 announce 仍会收到本机多接口重复包（用 fingerprint 过滤）；扫描 fallback 为 HTTP→HTTPS 串行尝试，可能较慢，后续可优化。
+
+## 原项目
+
+UniversalSend-Extended 基于 [Pigeon-Ming/UniversalSend](https://github.com/Pigeon-Ming/UniversalSend)（UWP 第三方 LocalSend 客户端，原实现为 v1 + restup）。协议参考 [localsend/protocol](https://github.com/localsend/protocol)，官方实现参考 [localsend/localsend](https://github.com/localsend/localsend)。

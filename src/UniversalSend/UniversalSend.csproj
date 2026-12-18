@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -11,22 +11,21 @@
     <AssemblyName>UniversalSend</AssemblyName>
     <DefaultLanguage>zh-CN</DefaultLanguage>
     <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
-    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.18362.0</TargetPlatformVersion>
+    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.19041.0</TargetPlatformVersion>
     <TargetPlatformMinVersion>10.0.15063.0</TargetPlatformMinVersion>
     <MinimumVisualStudioVersion>14</MinimumVisualStudioVersion>
     <FileAlignment>512</FileAlignment>
     <ProjectTypeGuids>{A5A43C5B-DE2A-4C0C-9213-0A381AF9435A};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
     <WindowsXamlEnableOverview>true</WindowsXamlEnableOverview>
-    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+    <AppxPackageSigningEnabled>False</AppxPackageSigningEnabled>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <PackageCertificateKeyFile>D:\Projects\PlanetMusicPlayer5\PlanetMusicPlayer\PlanetMusicPlayer\PlanetMusicPlayer_TemporaryKey.pfx</PackageCertificateKeyFile>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <GenerateTestArtifacts>True</GenerateTestArtifacts>
-    <AppxBundle>Always</AppxBundle>
+    <AppxBundle>Never</AppxBundle>
     <AppxBundlePlatforms>x86|x64|arm</AppxBundlePlatforms>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
-    <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
+    <GenerateTemporaryStoreCertificate>False</GenerateTemporaryStoreCertificate>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
     <DebugSymbols>true</DebugSymbols>
@@ -211,9 +210,6 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Views\ConfirmReceiptPage.xaml.cs">
       <DependentUpon>ConfirmReceiptPage.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="Views\DevPage.xaml.cs">
-      <DependentUpon>DevPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\ExplorerPage.xaml.cs">
       <DependentUpon>ExplorerPage.xaml</DependentUpon>
@@ -412,10 +408,6 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Views\DevPage.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
     <Page Include="Views\ExplorerPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -467,27 +459,31 @@
     <PackageReference Include="Newtonsoft.Json">
       <Version>13.0.3</Version>
     </PackageReference>
+    <!-- SslStream for the LocalSend v2.2 HTTPS server. The runtime implementation is a Content
+         item below because the legacy win7 RID asset is a placeholder. -->
+    <PackageReference Include="System.Net.Security" Version="4.3.2" />
+    <PackageReference Include="System.Security.Principal.Windows" Version="4.3.0" />
+    <PackageReference Include="System.Threading.ThreadPool" Version="4.3.0" />
+    <PackageReference Include="System.Threading" Version="4.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="$(NuGetPackageRoot)\system.net.security\4.3.2\runtimes\win\lib\netstandard1.3\System.Net.Security.dll">
+      <Link>System.Net.Security.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\ThirdParty\ThreadPoolShim\System.Threading.ThreadPool.dll">
+      <Link>System.Threading.ThreadPool.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Models\DataModels\" />
     <Folder Include="Models\DataTemplateModels\" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\restup\src\Webserver.Models\Webserver.Models.csproj">
-      <Project>{0b20d095-2896-41a6-865d-172dfd5ecc99}</Project>
-      <Name>Webserver.Models</Name>
-    </ProjectReference>
-    <ProjectReference Include="..\..\..\restup\src\WebServer\WebServer.csproj">
-      <Project>{837B8FF3-DED6-4DC7-AD58-DBB0B3E44DD4}</Project>
-      <Name>WebServer</Name>
-    </ProjectReference>
     <ProjectReference Include="..\UniversalSend.Models\UniversalSend.Models.csproj">
       <Project>{271ddfd9-c2e7-47da-a0dd-6d8553987df6}</Project>
       <Name>UniversalSend.Models</Name>
-    </ProjectReference>
-    <ProjectReference Include="..\UniversalSend.Services\UniversalSend.Services.csproj">
-      <Project>{54010D9B-40F6-455C-A1F7-2F295A128FA0}</Project>
-      <Name>UniversalSend.Services</Name>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

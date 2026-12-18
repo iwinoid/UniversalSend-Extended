@@ -11,7 +11,7 @@
     <AssemblyName>UniversalSend.Models</AssemblyName>
     <DefaultLanguage>zh-CN</DefaultLanguage>
     <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
-    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.18362.0</TargetPlatformVersion>
+    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.19041.0</TargetPlatformVersion>
     <TargetPlatformMinVersion>10.0.15063.0</TargetPlatformMinVersion>
     <MinimumVisualStudioVersion>14</MinimumVisualStudioVersion>
     <FileAlignment>512</FileAlignment>
@@ -137,12 +137,15 @@
     <Compile Include="HttpData\SendRequestData.cs" />
     <Compile Include="HttpData\SendResponseData.cs" />
     <Compile Include="JsonHelper.cs" />
+    <Compile Include="LocalSendRuntime.cs" />
     <Compile Include="NetworkHelper.cs" />
     <Compile Include="ProgramData.cs" />
     <Compile Include="Protocol\**\*.cs" />
+    <Compile Include="Tls\*.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ReceiveManager.cs" />
     <Compile Include="Register.cs" />
+    <Compile Include="RuntimeLog.cs" />
     <Compile Include="SendManager.cs" />
     <Compile Include="Settings.cs" />
     <Compile Include="StorageHelper.cs" />
@@ -160,6 +163,12 @@
     <PackageReference Include="Newtonsoft.Json">
       <Version>13.0.3</Version>
     </PackageReference>
+    <!-- Legacy UAP 15063 has no SslStream in its stock closure. These references match the
+         tested TLS probe; see docs/research/2026-12-17-tls-probe-report.md. -->
+    <PackageReference Include="System.Net.Security" Version="4.3.2" />
+    <PackageReference Include="System.Security.Principal.Windows" Version="4.3.0" />
+    <PackageReference Include="System.Threading.ThreadPool" Version="4.3.0" />
+    <PackageReference Include="System.Threading" Version="4.3.0" />
   </ItemGroup>
   <ItemGroup />
   <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '14.0' ">

@@ -43,7 +43,7 @@ namespace UniversalSend.Models.Protocol
     }
 
     /// <summary>Sender side of stable LocalSend v2.2 over HTTP(S) via HttpClient.</summary>
-    public sealed class LocalSendV2Client
+    public sealed class LocalSendV2Client : ILocalSendV2Client
     {
         private readonly HttpClient _http;
 
@@ -216,7 +216,8 @@ namespace UniversalSend.Models.Protocol
 
         private static async Task<T> ReadJsonAsync<T>(HttpResponseMessage response)
         {
-            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            var body = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
             try
             {
                 var value = ProtocolJson.Deserialize<T>(body);
@@ -240,7 +241,10 @@ namespace UniversalSend.Models.Protocol
             try
             {
                 if (response.Content != null)
-                    body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                {
+                    var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    body = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
+                }
             }
             catch
             {

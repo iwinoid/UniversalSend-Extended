@@ -1,101 +1,110 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+using System;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using UniversalSend.Models;
 using UniversalSend.Models.Tasks;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
-using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
-
-// https://go.microsoft.com/fwlink/?LinkId=234238 上介绍了“空白页”项模板
 
 namespace UniversalSend.Views
 {
-    /// <summary>
-    /// 可用于自身或导航至 Frame 内部的空白页。
-    /// </summary>
     public sealed partial class FileReceivingPage : Page
     {
         public FileReceivingPage()
         {
             this.InitializeComponent();
-            //ReceiveTaskManager.ReceivingTasks.Clear();
         }
 
-        private void Page_Loaded(object sender, RoutedEventArgs e)
+        protected override void OnNavigatedTo(NavigationEventArgs e)
         {
-            //ReceiveTask receiveTask = new ReceiveTask();
-            //receiveTask.file = new Models.Data.UniversalSendFile();
-            //receiveTask.file.FileName = "test";
-            //receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Wating;
-            //FileReceivingListView.Items.Add(receiveTask);
-            //receiveTask = new ReceiveTask();
-            //receiveTask.file = new Models.Data.UniversalSendFile();
-            //receiveTask.file.FileName = "test";
-            //receiveTask.TaskState = ReceiveTask.ReceiveTaskStates.Error;
-            //FileReceivingListView.Items.Add(receiveTask);
-            ReceiveManager.SendDataReceived += ReceiveManager_SendDataReceived;
-            ReceiveManager.CancelReceived += ReceiveManager_CancelReceived;
+            base.OnNavigatedTo(e);
+            LocalSendRuntime.ReceiveStateChanged += LocalSendRuntime_ReceiveStateChanged;
             UpdateUI();
-            MainProgressBar.Maximum = ReceiveTaskManager.ReceivingTasks.Count;
         }
 
-        private async void ReceiveManager_CancelReceived(object sender, EventArgs e)
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
-            /*To-Do:取消操作*/
-            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-            {
-                PageHeader.Text = "传输已取消";
-                ProgressBarLabel.Text = "已取消";
-                MainProgressBar.ShowError = true;
-            });
-            
+            LocalSendRuntime.ReceiveStateChanged -= LocalSendRuntime_ReceiveStateChanged;
+            base.OnNavigatedFrom(e);
         }
 
-        int ReceivedItemsCount = 0;
-
-        private async void ReceiveManager_SendDataReceived(object sender, EventArgs e)
+        private async void LocalSendRuntime_ReceiveStateChanged()
         {
-            ReceivedItemsCount++;
-            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            try
             {
-                UpdateUI();
-            });
-            
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdateUI);
+            }
+            catch { }
         }
 
         public void UpdateUI()
         {
+            var tasks = ReceiveTaskManager.ReceivingTasks;
             FileReceivingListView.ItemsSource = null;
-            FileReceivingListView.ItemsSource = ReceiveTaskManager.ReceivingTasks;
-            if (ReceivedItemsCount == ReceiveTaskManager.ReceivingTasks.Count)
+            FileReceivingListView.ItemsSource = tasks;
+            var total = tasks.Count;
+            var done = tasks.Count(task => task.TaskState == ReceiveTask.ReceiveTaskStates.Done);
+            var canceled = tasks.Count(task => task.TaskState == ReceiveTask.ReceiveTaskStates.Canceled);
+            var errors = tasks.Count(task => task.TaskState == ReceiveTask.ReceiveTaskStates.Error);
+            var terminal = tasks.Count(task =>
+                task.TaskState == ReceiveTask.ReceiveTaskStates.Done ||
+                task.TaskState == ReceiveTask.ReceiveTaskStates.Canceled ||
+                task.TaskState == ReceiveTask.ReceiveTaskStates.Error);
+
+            MainProgressBar.Maximum = 100;
+            MainProgressBar.Value = total == 0 ? 0 : tasks.Average(task => task.TransferProgress);
+            MainProgressBar.ShowError = terminal == total && total > 0 && done != total && canceled == 0;
+            CancelButton.Visibility = terminal < total || total == 0 ? Visibility.Visible : Visibility.Collapsed;
+            FinishButton.Visibility = terminal == total && total > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (total == 0)
             {
-                ProgressBarLabel.Text = "已完成";
-                FinishButton.Visibility = Visibility.Visible;
-                CancelButton.Visibility = Visibility.Collapsed;
-                
+                PageHeader.Text = "等待接收文件……";
+                ProgressBarLabel.Text = "";
             }
-            MainProgressBar.Value = ReceivedItemsCount;
+            else if (terminal < total)
+            {
+                PageHeader.Text = "正在接收文件……";
+                ProgressBarLabel.Text = $"已完成 {done}/{total}";
+            }
+            else if (done == total)
+            {
+                PageHeader.Text = "接收完成";
+                ProgressBarLabel.Text = "已完成";
+            }
+            else if (canceled > 0 && done == 0 && errors == 0)
+            {
+                PageHeader.Text = "传输已取消";
+                ProgressBarLabel.Text = "已取消";
+            }
+            else
+            {
+                PageHeader.Text = done > 0 ? "部分文件接收失败" : "接收失败";
+                ProgressBarLabel.Text = $"成功 {done}/{total}，失败或取消 {total - done}/{total}";
+            }
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            Frame.GoBack();
+            LocalSendRuntime.CancelIncomingUpload();
+            foreach (var task in ReceiveTaskManager.ReceivingTasks)
+            {
+                if (task.TaskState == ReceiveTask.ReceiveTaskStates.Wating ||
+                    task.TaskState == ReceiveTask.ReceiveTaskStates.Receiving)
+                {
+                    task.TaskState = ReceiveTask.ReceiveTaskStates.Canceled;
+                }
+            }
+            UpdateUI();
         }
 
         private void FinishButton_Click(object sender, RoutedEventArgs e)
         {
-            //To-Do:加入历史记录
             ReceiveTaskManager.ReceivingTasks.Clear();
-            Frame.GoBack();
+            RuntimeLog.Write("Receiving finish; backstack=" +
+                              string.Join(">", Frame.BackStack.Select(entry => entry.SourcePageType.Name)));
+            if (Frame.CanGoBack)
+                Frame.GoBack();
         }
     }
 }

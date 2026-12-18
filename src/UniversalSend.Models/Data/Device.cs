@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UniversalSend.Models.HttpData;
+using UniversalSend.Models.Protocol;
 
 namespace UniversalSend.Models.Data
 {
@@ -37,29 +38,31 @@ namespace UniversalSend.Models.Data
 
         public static async Task SearchKnownDevicesAsync(List<string>ipList)
         {
-            foreach(var ip in ipList)
-                await SearchKnownDeviceAsync(ip);
+            var results = await Task.WhenAll(ipList.Select(SearchKnownDeviceAsync));
+            foreach (var device in results)
+                if (device != null)
+                    AddKnownDevices(device);
         }
         public static async Task SearchKnownDevicesAsync()
         {
             
             List<string> localIPList = NetworkHelper.GetIPv4AddrList();
             
+            var candidates = new List<string>();
             for (int i = 0; i < localIPList.Count; i++)
             {
                 localIPList[i] = localIPList[i].Substring(0, localIPList[i].LastIndexOf(".") + 1);
                 for (int j = 1; j < 255; j++)
                 {
-                    await SearchKnownDeviceAsync(localIPList[i] + j);
+                    candidates.Add(localIPList[i] + j);
                 }
             }
+            await SearchKnownDevicesAsync(candidates);
         }
 
-        static async Task SearchKnownDeviceAsync(string ip)
+        static async Task<Device> SearchKnownDeviceAsync(string ip)
         {
-            Device device = await FindDeviceByIPAsync(ip);
-            if (device != null)
-                AddKnownDevices(device);
+            return await FindDeviceByIPAsync(ip);
         }
 
         public static void ClearKnownDevices()
@@ -69,23 +72,10 @@ namespace UniversalSend.Models.Data
 
         public static async Task<Device> FindDeviceByIPAsync(string IP)
         {
-            Debug.WriteLine($"URL:http://{IP}:53317/api/localsend/v1/register\nJson:{JsonConvert.SerializeObject(RegisterRequestDataManager.CreateFromDevice(ProgramData.LocalDevice))}");
-            string responseString = await HttpClientHelper.PostJsonAsync($"http://{IP}:53317/api/localsend/v1/register", JsonConvert.SerializeObject(RegisterRequestDataManager.CreateFromDevice(ProgramData.LocalDevice)));
-            
             try
             {
-                RegisterResponseData registerResponseData = JsonConvert.DeserializeObject<RegisterResponseData>(responseString);
-                if (registerResponseData == null)
-                    return null;
-                Device device = new Device();
-                device.IP = IP;
-                device.Port = 53317;
-                device.Alias = registerResponseData.alias;
-                device.DeviceModel = registerResponseData.deviceModel;
-                device.DeviceType = registerResponseData.deviceType;
-                device.Fingerprint = registerResponseData.fingerprint;
-                return device;
-                }
+                return await LocalSendRuntime.FindDeviceByAddressAsync(IP);
+            }
             catch
             {
             }

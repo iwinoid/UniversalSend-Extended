@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -8,9 +8,11 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using UniversalSend.Models.Data;
 using UniversalSend.Models.HttpData;
+using UniversalSend.Models.Protocol;
 using UniversalSend.Models.Tasks;
 using Windows.Data.Json;
 using Windows.Storage;
@@ -41,6 +43,22 @@ namespace UniversalSend.Models.Tasks
         }
 
         public ReceiveTaskStates TaskState { get; set; } = ReceiveTaskStates.Wating;
+
+        public double TransferProgress { get; set; }
+
+        public string ErrorMessage { get; set; }
+
+        public string ProgressText
+        {
+            get
+            {
+                if (TaskState == ReceiveTaskStates.Done)
+                    return "100%";
+                if (TaskState == ReceiveTaskStates.Wating)
+                    return "";
+                return Math.Max(0, Math.Min(100, (int)Math.Round(TransferProgress))) + "%";
+            }
+        }
     }
 
     public class SendTaskManager
@@ -92,77 +110,211 @@ namespace UniversalSend.Models.Tasks
 
         }
 
-        public static async Task<bool> SendSendRequestAsync(Device destinationDevice)//发送请求
-        {
-            SendRequestData sendRequestData = new SendRequestData();
-            sendRequestData.files = new Dictionary<string, FileRequestData>();
-            sendRequestData.info = InfoDataManager.GetInfoDataFromDevice(ProgramData.LocalDevice);
-            foreach(var task in SendTasks)
-            {
-                sendRequestData.files.Add(task.File.Id,FileRequestDataManager.CreateFromUniversalSendFile(task.File));
-            }
-            Debug.WriteLine($"发送发送请求：\nURL地址{destinationDevice.IP}:{destinationDevice.Port}/api/localsend/v1/send-request");
-            Debug.WriteLine(JsonConvert.SerializeObject(sendRequestData));
-            string responseStr = await HttpClientHelper.PostJsonAsync($"http://{destinationDevice.IP}:{destinationDevice.Port}/api/localsend/v1/send-request",JsonConvert.SerializeObject(sendRequestData));
-            Debug.WriteLine($"接收方返回：{responseStr}");
-            try
-            {
-                FileResponseData fileResponseData = JsonConvert.DeserializeObject<FileResponseData>(responseStr);//To-Do:改为<FileResponseData>
-                if (fileResponseData == null)
-                {
-                    SendTasks.Clear();
-                    return false;
-                }
+        public static string CurrentSessionId { get; private set; }
 
-                foreach (var data in fileResponseData)
-                {
-                    SendTask sendTask = SendTasks.Find(x => x.File.Id == data.Key);
-                    if (sendTask != null)
-                    {
-                        sendTask.File.TransferToken = data.Value;
-                    }
-                }
-                return true;
-            }
-            catch(JsonException)
+        public static LocalSendPeer CurrentPeer { get; private set; }
+
+        private static CancellationTokenSource _sendCancellation;
+
+        public static void CancelSending()
+        {
+            var cts = _sendCancellation;
+            if (cts != null)
             {
-                return false;
+                try { cts.Cancel(); } catch { }
             }
-            
         }
 
-        public static async Task SendSendTasksAsync(Device destinationDevice)
+        /// <summary>Runs v2.2 prepare-upload and stores file tokens accepted by the receiver.</summary>
+        public static async Task<bool> SendSendRequestAsync(Device destinationDevice, string pin = null)
         {
-            // /api/localsend/v1/send?fileId=some file id&token=some token
-            SendManager.SendStartedEvent();
-            foreach(var task in SendTasks)
+            if (destinationDevice == null)
+                throw new ArgumentNullException(nameof(destinationDevice));
+            var peer = LocalSendRuntime.ToPeer(destinationDevice);
+            CurrentPeer = peer;
+            CurrentSessionId = null;
+            var request = new PrepareUploadRequestDto { Info = LocalSendRuntime.GetRegisterRequest() };
+            foreach (var task in SendTasks)
             {
-                Debug.WriteLine($"准备发送文件：{task.File.FileName}");
+                task.File.TransferToken = null;
+                task.TaskState = SendTask.ReceiveTaskStates.Wating;
+                task.TransferProgress = 0;
+                task.ErrorMessage = null;
+                request.Files[task.File.Id] = new FileDto
+                {
+                    Id = task.File.Id,
+                    FileName = task.File.FileName,
+                    Size = task.File.Size,
+                    FileType = ResolveMimeType(task),
+                };
+            }
 
-                if (String.IsNullOrEmpty(task.File.TransferToken))
+            PrepareUploadResponseDto response;
+            try
+            {
+                response = await LocalSendRuntime.Client.PrepareUploadAsync(peer, request, pin);
+            }
+            catch
+            {
+                CurrentSessionId = null;
+                throw;
+            }
+            if (response == null || response.Files == null || response.Files.Count == 0)
+            {
+                foreach (var task in SendTasks)
+                    task.TaskState = SendTask.ReceiveTaskStates.Canceled;
+                SendManager.SendStateChangedEvent();
+                return false;
+            }
+            CurrentSessionId = response.SessionId;
+            var accepted = 0;
+            foreach (var task in SendTasks)
+            {
+                string token;
+                if (response.Files.TryGetValue(task.File.Id, out token))
                 {
-                    task.TaskState = SendTask.ReceiveTaskStates.Error;
-                    SendManager.SendStateChangedEvent();
-                    continue;
-                }
-                Debug.WriteLine($"正在发送文件：{task.File.FileName}");
-                if(task.File.FileType == "text")
-                {
-                    task.TaskState = SendTask.ReceiveTaskStates.Sending;
-                    await HttpClientHelper.PostStringAsync($"http://{destinationDevice.IP}:{destinationDevice.Port}/api/localsend/v1/send?fileId={task.File.Id}&token={task.File.TransferToken}", new StringContent(task.File.Text));
-                    task.TaskState = SendTask.ReceiveTaskStates.Done;
-                    SendManager.SendStateChangedEvent();
+                    task.File.TransferToken = token;
+                    task.TaskState = SendTask.ReceiveTaskStates.Wating;
+                    accepted++;
                 }
                 else
                 {
+                    task.File.TransferToken = null;
+                    task.TaskState = SendTask.ReceiveTaskStates.Canceled;
+                }
+            }
+            SendManager.SendStateChangedEvent();
+            return accepted > 0;
+        }
+
+        /// <summary>Streams every accepted file with v2.2 upload; errors never become Done.</summary>
+        public static async Task SendSendTasksAsync(Device destinationDevice)
+        {
+            var peer = CurrentPeer;
+            var sessionId = CurrentSessionId;
+            if (peer == null || string.IsNullOrEmpty(sessionId))
+            {
+                foreach (var task in SendTasks)
+                    if (task.TaskState == SendTask.ReceiveTaskStates.Wating)
+                        task.TaskState = SendTask.ReceiveTaskStates.Error;
+                SendManager.SendStateChangedEvent();
+                return;
+            }
+
+            var cts = new CancellationTokenSource();
+            _sendCancellation = cts;
+            var wasCancelled = false;
+            SendManager.SendStartedEvent();
+            try
+            {
+                foreach (var task in SendTasks.ToList())
+                {
+                    if (string.IsNullOrEmpty(task.File.TransferToken))
+                    {
+                        if (task.TaskState == SendTask.ReceiveTaskStates.Wating)
+                            task.TaskState = SendTask.ReceiveTaskStates.Error;
+                        SendManager.SendStateChangedEvent();
+                        continue;
+                    }
+                    cts.Token.ThrowIfCancellationRequested();
                     task.TaskState = SendTask.ReceiveTaskStates.Sending;
-                    byte[] bytes = await StorageHelper.ReadBytesFromFileAsync(task.StorageFile);
-                    await HttpClientHelper.PostBinaryAsync($"http://{destinationDevice.IP}:{destinationDevice.Port}/api/localsend/v1/send?fileId={task.File.Id}&token={task.File.TransferToken}", bytes);
-                    task.TaskState = SendTask.ReceiveTaskStates.Done;
+                    task.TransferProgress = 0;
+                    task.ErrorMessage = null;
+                    SendManager.SendStateChangedEvent();
+                    try
+                    {
+                        var progress = new UploadProgressReporter(task);
+                        if (task.StorageFile != null)
+                        {
+                            using (var randomAccess = await task.StorageFile.OpenAsync(FileAccessMode.Read))
+                            using (var stream = randomAccess.AsStreamForRead())
+                            {
+                                await LocalSendRuntime.Client.UploadAsync(peer, sessionId, task.File.Id,
+                                    task.File.TransferToken, stream, task.File.Size, progress, cts.Token);
+                            }
+                        }
+                        else
+                        {
+                            var bytes = Encoding.UTF8.GetBytes(task.File.Text ?? "");
+                            using (var stream = new MemoryStream(bytes))
+                            {
+                                await LocalSendRuntime.Client.UploadAsync(peer, sessionId, task.File.Id,
+                                    task.File.TransferToken, stream, bytes.Length, progress, cts.Token);
+                            }
+                        }
+                        task.TaskState = SendTask.ReceiveTaskStates.Done;
+                        task.TransferProgress = 100;
+                    }
+                    catch (OperationCanceledException) when (cts.IsCancellationRequested)
+                    {
+                        task.TaskState = SendTask.ReceiveTaskStates.Canceled;
+                        wasCancelled = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        task.TaskState = SendTask.ReceiveTaskStates.Error;
+                        task.ErrorMessage = ex.Message;
+                        Debug.WriteLine($"LocalSend upload failed for {task.File.FileName}: {ex.Message}");
+                    }
+                    SendManager.SendStateChangedEvent();
+                    if (wasCancelled)
+                        break;
+                }
+            }
+            finally
+            {
+                if (wasCancelled || cts.IsCancellationRequested)
+                {
+                    wasCancelled = true;
+                    foreach (var task in SendTasks)
+                    {
+                        if (task.TaskState == SendTask.ReceiveTaskStates.Wating ||
+                            task.TaskState == SendTask.ReceiveTaskStates.Sending)
+                            task.TaskState = SendTask.ReceiveTaskStates.Canceled;
+                    }
+                    try
+                    {
+                        await LocalSendRuntime.Client.CancelAsync(peer, sessionId);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine("LocalSend cancel RPC failed: " + ex.Message);
+                    }
+                    SendManager.SendCanceledEvent();
+                }
+                if (ReferenceEquals(_sendCancellation, cts))
+                    _sendCancellation = null;
+                cts.Dispose();
+                SendManager.SendStateChangedEvent();
+            }
+        }
+
+        private static string ResolveMimeType(SendTask task)
+        {
+            return ProtocolHelpers.GetMimeType(task.File.FileName);
+        }
+
+        private sealed class UploadProgressReporter : IProgress<long>
+        {
+            private readonly SendTask _task;
+            private int _lastPercent = -1;
+
+            public UploadProgressReporter(SendTask task)
+            {
+                _task = task;
+            }
+
+            public void Report(long bytesSent)
+            {
+                var size = _task.File.Size;
+                _task.TransferProgress = size <= 0 ? 100 : Math.Min(100.0, bytesSent * 100.0 / size);
+                var percent = (int)Math.Round(_task.TransferProgress);
+                if (percent != _lastPercent)
+                {
+                    _lastPercent = percent;
                     SendManager.SendStateChangedEvent();
                 }
             }
-
         }
     }
 }

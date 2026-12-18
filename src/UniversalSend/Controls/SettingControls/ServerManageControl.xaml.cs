@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using UniversalSend.Models;
-using UniversalSend.Services;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.UI.Xaml;
@@ -29,18 +28,21 @@ namespace UniversalSend.Controls.SettingControls
 
         private async void RestartButton_Click(object sender, RoutedEventArgs e)
         {
-            ((ServiceHttpServer)ProgramData.ServiceServer).StopHttpServer();
-            if(await ((ServiceHttpServer)ProgramData.ServiceServer).StartHttpServerAsync(Convert.ToInt32(Settings.GetSettingContentAsString(Settings.Network_Port))))
+            try
             {
+                await LocalSendRuntime.RestartAsync();
                 StopButton.IsEnabled = true;
                 RestartButtonIcon.Glyph = "\uE72C";
             }
-            
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Restart LocalSend server failed: " + ex.Message);
+            }
         }
 
-        private void StopButton_Click(object sender, RoutedEventArgs e)
+        private async void StopButton_Click(object sender, RoutedEventArgs e)
         {
-            ((ServiceHttpServer)ProgramData.ServiceServer).StopHttpServer();
+            await LocalSendRuntime.StopAsync();
             StopButton.IsEnabled = false;
             RestartButtonIcon.Glyph = "\uE768";
         }

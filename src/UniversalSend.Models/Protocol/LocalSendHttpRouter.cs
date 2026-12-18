@@ -127,13 +127,16 @@ namespace UniversalSend.Models.Protocol
             if (!IsValidRegistration(dto))
                 return HttpWireResponse.Error(400, "Invalid register payload");
 
-            try
+            if (IsPeerCertificateConsistent(request, dto.Fingerprint))
             {
-                _host.OnPeerRegistered(dto, request.PeerAddress);
-            }
-            catch
-            {
-                // A local UI/history failure must not break a successful protocol registration.
+                try
+                {
+                    _host.OnPeerRegistered(dto, request.PeerAddress);
+                }
+                catch
+                {
+                    // A local UI/history failure must not break a successful protocol registration.
+                }
             }
             var local = _host.GetLocalInfo();
             if (local == null)
@@ -159,6 +162,8 @@ namespace UniversalSend.Models.Protocol
             }
             if (dto == null || !IsValidRegistration(dto.Info))
                 return HttpWireResponse.Error(400, "Invalid prepare-upload payload");
+            if (!IsPeerCertificateConsistent(request, dto.Info.Fingerprint))
+                return HttpWireResponse.Error(403, "Fingerprint does not match the client certificate");
 
             string pin = null;
             request.Query.TryGetValue("pin", out pin);
@@ -347,6 +352,15 @@ namespace UniversalSend.Models.Protocol
                    dto.Port > 0 && dto.Port <= 65535 &&
                    (string.Equals(dto.Protocol, "http", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(dto.Protocol, "https", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool IsPeerCertificateConsistent(HttpWireRequest request, string claimedFingerprint)
+        {
+            var peerFingerprint = request.PeerCertificateFingerprint;
+            if (string.IsNullOrEmpty(peerFingerprint))
+                return true; // Plain HTTP has no TLS peer identity; disclosed fingerprint is self-reported.
+            return !string.IsNullOrEmpty(claimedFingerprint) &&
+                   string.Equals(peerFingerprint, claimedFingerprint, StringComparison.OrdinalIgnoreCase);
         }
 
         private static HttpWireResponse MethodNotAllowed(string allowedMethod)

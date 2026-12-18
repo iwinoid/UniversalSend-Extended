@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,6 +21,9 @@ namespace UniversalSend.Controls.SettingControls
     public sealed partial class ToggleSwitchSettingsControl : UserControl
     {
         string Key { get; set; }
+        private bool _suppressToggled = true;
+
+        public event EventHandler<bool> Toggled;
 
         public ToggleSwitchSettingsControl(string key)
         {
@@ -30,7 +33,10 @@ namespace UniversalSend.Controls.SettingControls
 
         private void MainToggleSwitch_Toggled(object sender, RoutedEventArgs e)
         {
+            if (_suppressToggled)
+                return;
             Settings.SetSetting(Key, MainToggleSwitch.IsOn);
+            Toggled?.Invoke(this, MainToggleSwitch.IsOn);
         }
 
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
@@ -44,7 +50,14 @@ namespace UniversalSend.Controls.SettingControls
                 MainToggleSwitch.IsEnabled = false;
                 return;
             }
-            MainToggleSwitch.IsOn = Convert.ToBoolean(settingValue);
+            try
+            {
+                MainToggleSwitch.IsOn = Convert.ToBoolean(settingValue);
+            }
+            finally
+            {
+                _suppressToggled = false;
+            }
         }
     }
 }

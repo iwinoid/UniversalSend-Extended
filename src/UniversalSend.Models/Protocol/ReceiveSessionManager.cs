@@ -375,6 +375,18 @@ namespace UniversalSend.Models.Protocol
             return cancelled;
         }
 
+        /// <summary>Aborts the active session from the receiver UI; in-flight uploads then fail with 403.</summary>
+        public bool CancelActiveFromLocal()
+        {
+            lock (_gate)
+            {
+                if (_active == null)
+                    return false;
+                _active = null;
+                return true;
+            }
+        }
+
         private PrepareUploadStartResult CheckPinLocked(string peerIp, string pin)
         {
             if (_pin == null)
