@@ -51,6 +51,7 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
+                <Button x:Name="ShareViaLinkButton" x:Uid="SendPage_ShareViaLinkButton" Click="ShareViaLinkButton_Click" Margin="8,0,0,0"/>
             </StackPanel>
         </StackPanel>
         <StackPanel  Grid.Row="2" Orientation="Horizontal">

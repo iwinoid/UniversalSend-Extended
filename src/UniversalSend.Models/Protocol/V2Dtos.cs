@@ -94,6 +94,18 @@ namespace UniversalSend.Models.Protocol
         public Dictionary<string, string> Files { get; set; } = new Dictionary<string, string>();
     }
 
+    public class PrepareDownloadResponseDto
+    {
+        [JsonProperty("info")]
+        public DeviceInfoDto Info { get; set; }
+
+        [JsonProperty("sessionId")]
+        public string SessionId { get; set; } = "";
+
+        [JsonProperty("files")]
+        public Dictionary<string, FileDto> Files { get; set; } = new Dictionary<string, FileDto>();
+    }
+
     public class ApiErrorDto
     {
         [JsonProperty("message")]

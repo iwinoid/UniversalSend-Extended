@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace UniversalSend.Models.Protocol
@@ -9,6 +10,8 @@ namespace UniversalSend.Models.Protocol
         public int StatusCode { get; set; }
         public string ContentType { get; set; }
         public byte[] Body { get; set; }
+        public Func<Stream> StreamFactory { get; set; }
+        public long ContentLength { get; set; }
         public IDictionary<string, string> Headers { get; } =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 

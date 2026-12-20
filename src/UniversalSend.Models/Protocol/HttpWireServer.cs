@@ -499,13 +499,15 @@ namespace UniversalSend.Models.Protocol
             CancellationToken cancellationToken)
         {
             var body = response.Body ?? Array.Empty<byte>();
+            var hasStream = response.StreamFactory != null && response.ContentLength >= 0;
+            var contentLength = hasStream ? response.ContentLength : body.Length;
             var builder = new StringBuilder();
             builder.Append("HTTP/1.1 ").Append(response.StatusCode).Append(' ')
                 .Append(response.GetReasonPhrase()).Append("\r\n");
             builder.Append("Connection: close\r\n");
             if (!string.IsNullOrEmpty(response.ContentType))
                 builder.Append("Content-Type: ").Append(response.ContentType).Append("\r\n");
-            builder.Append("Content-Length: ").Append(body.Length).Append("\r\n");
+            builder.Append("Content-Length: ").Append(contentLength).Append("\r\n");
             foreach (var header in response.Headers)
             {
                 if (string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase) ||
@@ -517,7 +519,24 @@ namespace UniversalSend.Models.Protocol
             }
             builder.Append("\r\n");
             await WriteAllAsync(stream, Encoding.ASCII.GetBytes(builder.ToString()), cancellationToken).ConfigureAwait(false);
-            if (body.Length > 0)
+            if (hasStream)
+            {
+                using (var source = response.StreamFactory())
+                {
+                    var buffer = new byte[81920];
+                    long remaining = contentLength;
+                    while (remaining > 0)
+                    {
+                        var read = await source.ReadAsync(buffer, 0,
+                            (int)Math.Min(buffer.Length, remaining), cancellationToken).ConfigureAwait(false);
+                        if (read <= 0)
+                            break;
+                        await stream.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
+                        remaining -= read;
+                    }
+                }
+            }
+            else if (body.Length > 0)
                 await WriteAllAsync(stream, body, cancellationToken).ConfigureAwait(false);
             await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }

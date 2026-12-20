@@ -42,7 +42,7 @@ namespace UniversalSend
 
         private static bool ShowsBackButton(object content)
         {
-            return content is HistoryPage || content is ExplorerPage || content is VerifyPage;
+            return content is HistoryPage || content is ExplorerPage || content is VerifyPage || content is WebSharePage;
         }
 
         private void RootFrame_Navigated(object sender, NavigationEventArgs e)

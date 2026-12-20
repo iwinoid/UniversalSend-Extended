@@ -735,4 +735,31 @@
   <data name="FileSendingPage_VerifyButton.Content" xml:space="preserve">
     <value>验证</value>
   </data>
+  <data name="WebSharePage_Title.Text" xml:space="preserve">
+    <value>通过链接分享</value>
+  </data>
+  <data name="WebSharePage_Instructions" xml:space="preserve">
+    <value>其他设备下载文件期间请保持此页面打开。同一局域网内获得链接的任何人都可以下载这些文件。</value>
+  </data>
+  <data name="WebSharePage_AddressLabel" xml:space="preserve">
+    <value>分享地址</value>
+  </data>
+  <data name="WebSharePage_StopButton.Content" xml:space="preserve">
+    <value>停止分享</value>
+  </data>
+  <data name="WebSharePage_Starting" xml:space="preserve">
+    <value>正在启动服务…</value>
+  </data>
+  <data name="WebSharePage_StartFailed" xml:space="preserve">
+    <value>无法开始分享：{0}</value>
+  </data>
+  <data name="WebSharePage_NoAddress" xml:space="preserve">
+    <value>未找到 IPv4 网络地址。</value>
+  </data>
+  <data name="WebSharePage_Ready" xml:space="preserve">
+    <value>请用其他设备扫描二维码，或在浏览器中打开链接。</value>
+  </data>
+  <data name="SendPage_ShareViaLinkButton.Content" xml:space="preserve">
+    <value>通过链接分享</value>
+  </data>
 </root>

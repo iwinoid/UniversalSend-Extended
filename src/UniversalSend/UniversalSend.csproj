@@ -204,6 +204,7 @@
     <Compile Include="Models\LocalizeManager.cs" />
     <Compile Include="Models\MessageDialogManager.cs" />
     <Compile Include="Models\NavigateHelper.cs" />
+    <Compile Include="Models\QrCodeRenderer.cs" />
     <Compile Include="Models\UIManager.cs" />
     <Compile Include="Models\ViewStorageItem.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -242,6 +243,9 @@
     </Compile>
     <Compile Include="Views\VerifyPage.xaml.cs">
       <DependentUpon>VerifyPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\WebSharePage.xaml.cs">
+      <DependentUpon>WebSharePage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>
@@ -446,6 +450,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\VerifyPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\WebSharePage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

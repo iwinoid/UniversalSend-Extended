@@ -735,4 +735,31 @@
   <data name="FileSendingPage_VerifyButton.Content" xml:space="preserve">
     <value>Verify</value>
   </data>
+  <data name="WebSharePage_Title.Text" xml:space="preserve">
+    <value>Share via link</value>
+  </data>
+  <data name="WebSharePage_Instructions" xml:space="preserve">
+    <value>Keep this page open while other devices download the files. Anyone on your local network with the link can download them.</value>
+  </data>
+  <data name="WebSharePage_AddressLabel" xml:space="preserve">
+    <value>Share on</value>
+  </data>
+  <data name="WebSharePage_StopButton.Content" xml:space="preserve">
+    <value>Stop sharing</value>
+  </data>
+  <data name="WebSharePage_Starting" xml:space="preserve">
+    <value>Starting server…</value>
+  </data>
+  <data name="WebSharePage_StartFailed" xml:space="preserve">
+    <value>Could not start sharing: {0}</value>
+  </data>
+  <data name="WebSharePage_NoAddress" xml:space="preserve">
+    <value>No IPv4 network address was found.</value>
+  </data>
+  <data name="WebSharePage_Ready" xml:space="preserve">
+    <value>Scan the QR code with another device, or open the link in a browser.</value>
+  </data>
+  <data name="SendPage_ShareViaLinkButton.Content" xml:space="preserve">
+    <value>Share via link</value>
+  </data>
 </root>

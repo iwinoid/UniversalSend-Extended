@@ -27,6 +27,7 @@ namespace UniversalSend.Views
         private bool _sendPreparedSubscribed;
         private bool _isSearching;
         private bool _navigatingToSend;
+        private bool _navigatingToWebShare;
 
         public SendPage()
         {
@@ -54,9 +55,10 @@ namespace UniversalSend.Views
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
-            if (!_navigatingToSend && ShareOperationSession.IsActive)
+            if (!_navigatingToSend && !_navigatingToWebShare && ShareOperationSession.IsActive)
                 ShareOperationSession.Cancel();
             _navigatingToSend = false;
+            _navigatingToWebShare = false;
             DeviceManager.KnownDevicesChanged -= DeviceManager_KnownDevicesChanged;
             SendManager.SendCreated -= SendManager_SendCreated;
             if (_sendPreparedSubscribed)
@@ -279,6 +281,17 @@ namespace UniversalSend.Views
                 ShareOperationSession.Cancel();
             SendTaskManager.SendTasks.Clear();
             UpdateView();
+        }
+
+        private async void ShareViaLinkButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (SendTaskManager.SendTasks.Count == 0)
+            {
+                await MessageDialogManager.EmptySendTaskAsync();
+                return;
+            }
+            _navigatingToWebShare = true;
+            Frame.Navigate(typeof(WebSharePage));
         }
 
         private async void ManualSendButton_Click(object sender, RoutedEventArgs e)

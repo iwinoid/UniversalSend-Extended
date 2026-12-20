@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UniversalSend.Models.Data;
@@ -31,6 +32,8 @@ namespace UniversalSend.Models
         private static ILocalSendV2Client _client;
         private static ReceiveSessionManager _sessions;
         private static HttpWireServer _server;
+        private static HttpWireServer _webShareServer;
+        private static WebShareSession _webShareSession;
         private static DatagramSocket _announceSocket;
         private static PendingUploadPreparation _pending;
         private static TaskCompletionSource<IncomingUploadDecision> _pendingDecision;
@@ -43,6 +46,16 @@ namespace UniversalSend.Models
         public static bool IsRunning
         {
             get { lock (Gate) { return _server != null && _server.IsRunning; } }
+        }
+
+        public static bool IsWebShareActive
+        {
+            get { lock (Gate) { return _webShareServer != null && _webShareServer.IsRunning; } }
+        }
+
+        public static int WebSharePort
+        {
+            get { lock (Gate) { return _webShareServer == null ? 0 : _webShareServer.Port; } }
         }
 
         public static ILocalSendV2Client Client
@@ -143,6 +156,8 @@ namespace UniversalSend.Models
         {
             lock (Gate)
             {
+                if (_webShareServer != null && _webShareServer.IsRunning)
+                    return;
                 if (_server != null && _server.IsRunning)
                     return;
             }
@@ -206,16 +221,26 @@ namespace UniversalSend.Models
         private static async Task StopCoreAsync()
         {
             HttpWireServer server;
+            HttpWireServer webShareServer;
+            WebShareSession webShareSession;
             lock (Gate)
             {
                 server = _server;
                 _server = null;
                 _sessions = null;
+                webShareServer = _webShareServer;
+                _webShareServer = null;
+                webShareSession = _webShareSession;
+                _webShareSession = null;
             }
             StopDiscovery();
             if (server != null)
             {
                 await server.StopAsync();
+            }
+            if (webShareServer != null)
+            {
+                await webShareServer.StopAsync();
             }
             lock (PendingGate)
             {
@@ -238,6 +263,98 @@ namespace UniversalSend.Models
             {
                 LifecycleGate.Release();
             }
+        }
+
+        public static async Task<int> StartWebShareAsync(IEnumerable<SendTask> tasks)
+        {
+            var items = BuildWebShareItems(tasks);
+            if (items.Count == 0)
+                throw new InvalidOperationException("No files are available for web sharing.");
+            await LifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+                RefreshLocalDevice();
+                var port = ProgramData.LocalDevice.Port;
+                var session = new WebShareSession(items);
+                var router = new WebShareHttpRouter(session, GetLocalInfo);
+                var server = new HttpWireServer(router.HandleAsync, IPAddress.Any, port);
+                try
+                {
+                    server.Start();
+                }
+                catch
+                {
+                    server.Dispose();
+                    try { await StartCoreAsync().ConfigureAwait(false); } catch { }
+                    throw;
+                }
+                lock (Gate)
+                {
+                    _webShareServer = server;
+                    _webShareSession = session;
+                }
+                RuntimeLog.Write("WebShare listening port=" + server.Port + " files=" + items.Count);
+                return server.Port;
+            }
+            finally
+            {
+                LifecycleGate.Release();
+            }
+        }
+
+        public static async Task StopWebShareAsync()
+        {
+            await LifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+                await StartCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                LifecycleGate.Release();
+            }
+        }
+
+        private static List<WebShareItem> BuildWebShareItems(IEnumerable<SendTask> tasks)
+        {
+            var items = new List<WebShareItem>();
+            if (tasks == null)
+                return items;
+            foreach (var task in tasks)
+            {
+                if (task == null || task.File == null || string.IsNullOrEmpty(task.File.Id))
+                    continue;
+                var file = task.File;
+                if (task.StorageFile != null)
+                {
+                    var storageFile = task.StorageFile;
+                    items.Add(new WebShareItem
+                    {
+                        Id = file.Id,
+                        FileName = file.FileName,
+                        Size = file.Size,
+                        FileType = string.IsNullOrWhiteSpace(file.FileType)
+                            ? ProtocolHelpers.GetMimeType(file.FileName)
+                            : file.FileType,
+                        OpenReadAsync = () => storageFile.OpenStreamForReadAsync(),
+                    });
+                }
+                else if (file.Text != null)
+                {
+                    var bytes = Encoding.UTF8.GetBytes(file.Text);
+                    items.Add(new WebShareItem
+                    {
+                        Id = file.Id,
+                        FileName = file.FileName,
+                        Size = bytes.Length,
+                        FileType = "text/plain",
+                        OpenReadAsync = () => Task.FromResult<Stream>(new MemoryStream(bytes, false)),
+                    });
+                }
+            }
+            return items;
         }
 
         public static async Task<bool> AnnounceAsync()
