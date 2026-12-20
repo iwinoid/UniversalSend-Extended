@@ -191,6 +191,9 @@
     <Compile Include="Controls\SettingControls\ToggleSwitchSettingsControl.xaml.cs">
       <DependentUpon>ToggleSwitchSettingsControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\SettingControls\PinSettingsControl.xaml.cs">
+      <DependentUpon>PinSettingsControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\SettingsItemControl.xaml.cs">
       <DependentUpon>SettingsItemControl.xaml</DependentUpon>
     </Compile>
@@ -236,6 +239,9 @@
     </Compile>
     <Compile Include="Views\SettingsPage.xaml.cs">
       <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\VerifyPage.xaml.cs">
+      <DependentUpon>VerifyPage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>
@@ -383,6 +389,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\SettingControls\PinSettingsControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\SettingsItemControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -432,6 +442,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\VerifyPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

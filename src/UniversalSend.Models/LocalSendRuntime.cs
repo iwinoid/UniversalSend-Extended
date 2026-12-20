@@ -164,12 +164,16 @@ namespace UniversalSend.Models
             RefreshLocalDevice();
             int port = ProgramData.LocalDevice.Port;
             var host = new UwpLocalSendHost();
-            var sessions = new ReceiveSessionManager(pin: null, verifyChecksums: true);
+            var receivePin = Settings.GetSettingContentAsString(Settings.Receive_Pin);
+            if (string.IsNullOrEmpty(receivePin))
+                receivePin = null;
+            var sessions = new ReceiveSessionManager(receivePin, verifyChecksums: true);
             var router = new LocalSendHttpRouter(sessions, host);
             var server = new HttpWireServer(router.HandleAsync, IPAddress.Any, port,
                 tlsCertificate: encryptionEnabled ? TlsDeviceContext.ServerCertificate : null);
             server.Start();
-            RuntimeLog.Write("Server listening port=" + port + " tls=" + encryptionEnabled);
+            RuntimeLog.Write("Server listening port=" + port + " tls=" + encryptionEnabled +
+                             " pinRequired=" + (receivePin != null));
             lock (Gate)
             {
                 _sessions = sessions;

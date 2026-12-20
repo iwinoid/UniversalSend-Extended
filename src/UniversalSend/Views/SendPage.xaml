@@ -100,9 +100,12 @@
                             </StackPanel>
                             <TextBlock Text="{Binding DeviceModel}"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Grid.RowSpan="2" Background="Transparent" x:Name="KnownDeviceItemFavoriteButton" x:Uid="SendPage_FavoriteDeviceButton" Click="KnownDeviceItemFavoriteButton_Click">
-                            <FontIcon Glyph="&#xEB51;" />
-                        </Button>
+                        <StackPanel Grid.Column="2" Grid.RowSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Background="Transparent" x:Name="KnownDeviceItemVerifyButton" x:Uid="SendPage_VerifyDeviceButton" Click="KnownDeviceItemVerifyButton_Click" Visibility="{x:Bind CanVerify}"/>
+                            <Button Background="Transparent" x:Name="KnownDeviceItemFavoriteButton" x:Uid="SendPage_FavoriteDeviceButton" Click="KnownDeviceItemFavoriteButton_Click">
+                                <FontIcon Glyph="&#xEB51;" />
+                            </Button>
+                        </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

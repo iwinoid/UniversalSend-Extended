@@ -26,6 +26,8 @@ namespace UniversalSend.Models
 
         public const string Receive_Histories = "Receive_Histories";
 
+        public const string Receive_Pin = "Receive_Pin";
+
         public const string Receive_QuickSave = "Receive_QuickSave";
 
         public const string Device_DefaultsVersion = "Device_DefaultsVersion";

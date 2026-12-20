@@ -43,6 +43,11 @@ namespace UniversalSend.Views
             SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
                 ? string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_WantsToSendFiles"), Pending.Files.Count)
                 : string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SenderWantsToSendFiles"), model, Pending.Files.Count);
+            VerifySenderButton.Visibility = Pending.Sender != null &&
+                                             string.Equals(Pending.Sender.Protocol, "https", StringComparison.OrdinalIgnoreCase) &&
+                                             !string.IsNullOrWhiteSpace(Pending.Sender.Fingerprint)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             Files.Clear();
             foreach (var file in Pending.Files.Values)
             {
@@ -54,6 +59,18 @@ namespace UniversalSend.Views
                 });
             }
             FilesListView.ItemsSource = Files;
+        }
+
+        private void VerifySenderButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Pending == null || Pending.Sender == null)
+                return;
+            Frame.Navigate(typeof(VerifyPage), new VerifyPageParameters
+            {
+                PeerAlias = Pending.Sender.Alias ?? "",
+                PeerFingerprint = Pending.Sender.Fingerprint ?? "",
+                PeerProtocol = Pending.Sender.Protocol ?? "",
+            });
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)

@@ -448,7 +448,7 @@
     <value>Couldn't connect to the recipient: {0}</value>
   </data>
   <data name="FileSendingPage_PinPlaceholder" xml:space="preserve">
-    <value>6-digit PIN</value>
+    <value>Enter PIN</value>
   </data>
   <data name="FileSendingPage_PinHint" xml:space="preserve">
     <value>The PIN is only used for this transfer and is not saved.</value>
@@ -674,5 +674,65 @@
   </data>
   <data name="MessageDialogManager_FolderPasteUnsupportedMessage" xml:space="preserve">
     <value>Cutting and copying folders is not supported yet.</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="SettingsPage_Receive_RequirePin_Header" xml:space="preserve">
+    <value>Require PIN</value>
+  </data>
+  <data name="PinSettingsControl_StatusOn" xml:space="preserve">
+    <value>A PIN is required for incoming transfers.</value>
+  </data>
+  <data name="PinSettingsControl_StatusOff" xml:space="preserve">
+    <value>No PIN is required.</value>
+  </data>
+  <data name="PinSettingsControl_DialogTitle" xml:space="preserve">
+    <value>Set receiver PIN</value>
+  </data>
+  <data name="PinSettingsControl_DialogHint" xml:space="preserve">
+    <value>Other devices must enter this PIN to send files to you.</value>
+  </data>
+  <data name="PinSettingsControl_PinPlaceholder" xml:space="preserve">
+    <value>Enter PIN</value>
+  </data>
+  <data name="VerifyPage_Title.Text" xml:space="preserve">
+    <value>Verify</value>
+  </data>
+  <data name="VerifyPage_Instructions.Text" xml:space="preserve">
+    <value>Compare this code with the code shown on the other device. Continue only if both codes match exactly.</value>
+  </data>
+  <data name="VerifyPage_FingerprintLabel.Text" xml:space="preserve">
+    <value>Combined fingerprint</value>
+  </data>
+  <data name="VerifyPage_Question.Text" xml:space="preserve">
+    <value>Does it look the same on the other device?</value>
+  </data>
+  <data name="VerifyPage_Unavailable.Text" xml:space="preserve">
+    <value>Fingerprint verification is available only for HTTPS connections.</value>
+  </data>
+  <data name="VerifyPage_BackButton.Content" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Verify device</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.Content" xml:space="preserve">
+    <value>Verify</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Verify device</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Verify device</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Verify device</value>
+  </data>
+  <data name="ConfirmReceiptPage_VerifyButton.Content" xml:space="preserve">
+    <value>Verify sender</value>
+  </data>
+  <data name="FileSendingPage_VerifyButton.Content" xml:space="preserve">
+    <value>Verify</value>
   </data>
 </root>

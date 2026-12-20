@@ -176,10 +176,8 @@ namespace UniversalSend.Models.Tls
                             byte[] raw;
                             CryptographicBuffer.CopyToByteArray(args.ServerCertificate.GetCertificateBlob(), out raw);
                             var actual = ProtocolCrypto.CertificateFingerprint(raw);
-                            accept = now >= validFrom && now <= validTo &&
-                                     (string.IsNullOrEmpty(expectedFingerprint)
-                                         ? allowUnpinned
-                                         : string.Equals(actual, expectedFingerprint, StringComparison.OrdinalIgnoreCase));
+                            accept = TlsCertificatePolicy.Accept(expectedFingerprint, actual, allowUnpinned,
+                                validFrom.UtcDateTime, validTo.UtcDateTime, now);
                         }
                     }
                     catch

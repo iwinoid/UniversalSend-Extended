@@ -32,6 +32,7 @@ namespace UniversalSend.Models.Protocol
         private readonly int _maxHeaderBytes;
         private readonly X509Certificate2 _tlsCertificate;
         private readonly SemaphoreSlim _connectionSlots;
+        private readonly ConnectionLimiter _connectionLimiter;
         private readonly object _connectionsGate = new object();
         private readonly HashSet<TcpClient> _clients = new HashSet<TcpClient>();
         private readonly List<Task> _connectionTasks = new List<Task>();
@@ -40,18 +41,21 @@ namespace UniversalSend.Models.Protocol
         private Task _acceptLoop;
 
         public HttpWireServer(HttpWireHandler handler, IPAddress bindAddress = null,
-            int port = ProtocolConstants.DefaultPort, int maxConnections = 32, int maxHeaderBytes = 32768,
+            int port = ProtocolConstants.DefaultPort, int maxConnections = 64, int maxHeaderBytes = 32768,
+            int maxConnectionsPerIp = 8,
             X509Certificate2 tlsCertificate = null)
         {
             if (handler == null) throw new ArgumentNullException(nameof(handler));
             if (maxConnections <= 0) throw new ArgumentOutOfRangeException(nameof(maxConnections));
             if (maxHeaderBytes < 256) throw new ArgumentOutOfRangeException(nameof(maxHeaderBytes));
+            if (maxConnectionsPerIp <= 0) throw new ArgumentOutOfRangeException(nameof(maxConnectionsPerIp));
             _handler = handler;
             _bindAddress = bindAddress ?? IPAddress.Any;
             _requestedPort = port;
             _maxHeaderBytes = maxHeaderBytes;
             _tlsCertificate = tlsCertificate;
             _connectionSlots = new SemaphoreSlim(maxConnections, maxConnections);
+            _connectionLimiter = new ConnectionLimiter(maxConnections, maxConnectionsPerIp);
         }
 
         public int Port { get; private set; }
@@ -148,11 +152,19 @@ namespace UniversalSend.Models.Protocol
                     continue;
                 }
 
+                var remoteAddress = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                var lease = _connectionLimiter.TryAcquire(remoteAddress);
+                if (lease == null)
+                {
+                    try { client.Dispose(); } catch { }
+                    _connectionSlots.Release();
+                    continue;
+                }
                 lock (_connectionsGate)
                 {
                     _clients.Add(client);
                 }
-                var task = Task.Run(() => RunConnectionAsync(client, cancellationToken));
+                var task = Task.Run(() => RunConnectionAsync(client, lease, cancellationToken));
                 lock (_connectionsGate)
                 {
                     _connectionTasks.Add(task);
@@ -167,7 +179,8 @@ namespace UniversalSend.Models.Protocol
             }
         }
 
-        private async Task RunConnectionAsync(TcpClient client, CancellationToken cancellationToken)
+        private async Task RunConnectionAsync(TcpClient client, ConnectionLimiter.ConnectionLease lease,
+            CancellationToken cancellationToken)
         {
             try
             {
@@ -267,6 +280,7 @@ namespace UniversalSend.Models.Protocol
                     _clients.Remove(client);
                 }
                 try { client.Dispose(); } catch { }
+                lease.Dispose();
                 _connectionSlots.Release();
             }
         }

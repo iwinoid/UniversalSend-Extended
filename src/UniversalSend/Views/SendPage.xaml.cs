@@ -430,5 +430,19 @@ namespace UniversalSend.Views
                 return;
             await ProgramData.ContentDialogManager.ShowContentDialogAsync(new EditFavoriteItemControl(device));
         }
+
+        private void KnownDeviceItemVerifyButton_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var device = button == null ? null : button.DataContext as Device;
+            if (device == null || !device.CanVerify)
+                return;
+            Frame.Navigate(typeof(VerifyPage), new VerifyPageParameters
+            {
+                PeerAlias = device.Alias,
+                PeerFingerprint = device.Fingerprint,
+                PeerProtocol = device.HttpProtocol,
+            });
+        }
     }
 }

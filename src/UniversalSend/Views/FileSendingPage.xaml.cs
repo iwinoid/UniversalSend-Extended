@@ -34,6 +34,9 @@ namespace UniversalSend.Views
             Device = e.Parameter as Device;
             _isActive = true;
             _pageCts = new CancellationTokenSource();
+            VerifyDeviceButton.Visibility = Device != null && Device.CanVerify
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             SendManager.SendStateChanged += SendManager_SendStateChanged;
             UpdateUI();
             MainProgressBar.Maximum = 100;
@@ -144,7 +147,6 @@ namespace UniversalSend.Views
             var box = new PasswordBox
             {
                 PlaceholderText = LocalizeManager.GetLocalizedString("FileSendingPage_PinPlaceholder"),
-                MaxLength = 16,
             };
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock
@@ -166,6 +168,18 @@ namespace UniversalSend.Views
             };
             var result = await dialog.ShowAsync();
             return result == ContentDialogResult.Primary && !string.IsNullOrEmpty(box.Password) ? box.Password : null;
+        }
+
+        private void VerifyDeviceButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (Device == null || !Device.CanVerify)
+                return;
+            Frame.Navigate(typeof(VerifyPage), new VerifyPageParameters
+            {
+                PeerAlias = Device.Alias,
+                PeerFingerprint = Device.Fingerprint,
+                PeerProtocol = Device.HttpProtocol,
+            });
         }
 
         private async void SendManager_SendStateChanged(object sender, EventArgs e)

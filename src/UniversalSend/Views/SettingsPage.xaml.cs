@@ -32,6 +32,9 @@ namespace UniversalSend.Views
             ReceiveSettingsStackPanel.Children.Add(new SettingsItemControl(
                 LocalizeManager.GetLocalizedString("SettingsPage_Receive_SaveToFolder_Header"),
                 new SaveLocationSettingControl()));
+            ReceiveSettingsStackPanel.Children.Add(new SettingsItemControl(
+                LocalizeManager.GetLocalizedString("SettingsPage_Receive_RequirePin_Header"),
+                new PinSettingsControl()));
         }
 
         private void InitNetworkControls()

@@ -17,6 +17,7 @@
                 <RowDefinition Height="auto"/>
                 <RowDefinition Height="auto"/>
                 <RowDefinition Height="auto"/>
+                <RowDefinition Height="auto"/>
                 <RowDefinition/>
                 <RowDefinition Height="auto"/>
                 <RowDefinition Height="auto"/>
@@ -28,8 +29,9 @@
             <Grid Grid.Row="2" Name="ReceiveDeviceGrid" HorizontalAlignment="Center" Margin="8">
                 
             </Grid>
-            <TextBlock HorizontalAlignment="Center" Name="PrepareLabel" Grid.Row="4" x:Uid="FileSendingPage_PrepareLabel"/>
-            <Button HorizontalAlignment="Center" Grid.Row="5" x:Uid="Common_CancelButton" Click="CancelButton_Click" Margin="8,8,8,24"/>
+            <Button x:Name="VerifyDeviceButton" x:Uid="FileSendingPage_VerifyButton" Grid.Row="3" HorizontalAlignment="Center" Click="VerifyDeviceButton_Click" Margin="8,4,8,4" Visibility="Collapsed"/>
+            <TextBlock HorizontalAlignment="Center" Name="PrepareLabel" Grid.Row="5" x:Uid="FileSendingPage_PrepareLabel"/>
+            <Button HorizontalAlignment="Center" Grid.Row="6" x:Uid="Common_CancelButton" Click="CancelButton_Click" Margin="8,8,8,24"/>
         </Grid>
         <Grid Name="SendingControls" Visibility="Collapsed">
             <Grid.RowDefinitions>

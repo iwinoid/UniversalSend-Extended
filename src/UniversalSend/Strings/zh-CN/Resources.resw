@@ -448,7 +448,7 @@
     <value>无法连接接收方：{0}</value>
   </data>
   <data name="FileSendingPage_PinPlaceholder" xml:space="preserve">
-    <value>6 位 PIN</value>
+    <value>输入 PIN</value>
   </data>
   <data name="FileSendingPage_PinHint" xml:space="preserve">
     <value>PIN 只用于本次传输，不会保存。</value>
@@ -674,5 +674,65 @@
   </data>
   <data name="MessageDialogManager_FolderPasteUnsupportedMessage" xml:space="preserve">
     <value>文件夹暂不支持剪切与复制操作</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="SettingsPage_Receive_RequirePin_Header" xml:space="preserve">
+    <value>要求 PIN</value>
+  </data>
+  <data name="PinSettingsControl_StatusOn" xml:space="preserve">
+    <value>接收文件需要输入 PIN。</value>
+  </data>
+  <data name="PinSettingsControl_StatusOff" xml:space="preserve">
+    <value>无需 PIN。</value>
+  </data>
+  <data name="PinSettingsControl_DialogTitle" xml:space="preserve">
+    <value>设置接收 PIN</value>
+  </data>
+  <data name="PinSettingsControl_DialogHint" xml:space="preserve">
+    <value>其他设备向你发送文件时必须输入此 PIN。</value>
+  </data>
+  <data name="PinSettingsControl_PinPlaceholder" xml:space="preserve">
+    <value>输入 PIN</value>
+  </data>
+  <data name="VerifyPage_Title.Text" xml:space="preserve">
+    <value>验证</value>
+  </data>
+  <data name="VerifyPage_Instructions.Text" xml:space="preserve">
+    <value>将此代码与另一台设备上显示的代码比较。仅当两者完全相同时继续。</value>
+  </data>
+  <data name="VerifyPage_FingerprintLabel.Text" xml:space="preserve">
+    <value>组合指纹</value>
+  </data>
+  <data name="VerifyPage_Question.Text" xml:space="preserve">
+    <value>在另一台设备上显示的内容相同吗？</value>
+  </data>
+  <data name="VerifyPage_Unavailable.Text" xml:space="preserve">
+    <value>指纹验证仅适用于 HTTPS 连接。</value>
+  </data>
+  <data name="VerifyPage_BackButton.Content" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.AutomationProperties.Name" xml:space="preserve">
+    <value>验证设备</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.Content" xml:space="preserve">
+    <value>验证</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>验证设备</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>验证设备</value>
+  </data>
+  <data name="SendPage_VerifyDeviceButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>验证设备</value>
+  </data>
+  <data name="ConfirmReceiptPage_VerifyButton.Content" xml:space="preserve">
+    <value>验证发送方</value>
+  </data>
+  <data name="FileSendingPage_VerifyButton.Content" xml:space="preserve">
+    <value>验证</value>
   </data>
 </root>

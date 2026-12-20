@@ -17,6 +17,15 @@ namespace UniversalSend.Models.Data
 
         public string IP { get; set; } = "";
         public int Port { get; set; } = -1;
+
+        public bool CanVerify
+        {
+            get
+            {
+                return string.Equals(HttpProtocol, "https", StringComparison.OrdinalIgnoreCase) &&
+                       !string.IsNullOrWhiteSpace(Fingerprint);
+            }
+        }
     }
 
     public static class DeviceManager
