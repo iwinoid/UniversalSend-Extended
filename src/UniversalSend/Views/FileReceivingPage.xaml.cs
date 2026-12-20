@@ -13,6 +13,8 @@ namespace UniversalSend.Views
     public sealed partial class FileReceivingPage : Page
     {
         private readonly List<ReceiveTask> _boundTasks = new List<ReceiveTask>();
+        private AutoFinishCountdown _autoFinish;
+        private string _finishButtonBaseText;
 
         public FileReceivingPage()
         {
@@ -22,12 +24,15 @@ namespace UniversalSend.Views
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            _finishButtonBaseText = FinishButtonText.Text;
+            _autoFinish = new AutoFinishCountdown(ShowAutoFinishCount, FinishFromAutoFinish);
             LocalSendRuntime.ReceiveStateChanged += LocalSendRuntime_ReceiveStateChanged;
             UpdateUI();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            StopAutoFinishTimer();
             LocalSendRuntime.ReceiveStateChanged -= LocalSendRuntime_ReceiveStateChanged;
             base.OnNavigatedFrom(e);
         }
@@ -95,6 +100,39 @@ namespace UniversalSend.Views
                     LocalizeManager.GetLocalizedString("FileReceivingPage_SuccessFailureCount"),
                     done, total, total - done, total);
             }
+            UpdateAutoFinish(total, done, errors, terminal);
+        }
+
+        private void UpdateAutoFinish(int total, int done, int errors, int terminal)
+        {
+            var enabled = Settings.GetBoolSetting(Settings.Receive_AutoFinish, false);
+            if (enabled && total > 0 && terminal == total && errors == 0 && done > 0)
+                _autoFinish.Start();
+            else
+                StopAutoFinishTimer();
+        }
+
+        private void ShowAutoFinishCount(int remaining)
+        {
+            if (string.IsNullOrEmpty(_finishButtonBaseText))
+                _finishButtonBaseText = LocalizeManager.GetLocalizedString("Common_DoneLabel.Text");
+            FinishButtonText.Text = _finishButtonBaseText + " (" + remaining + ")";
+        }
+
+        private void StopAutoFinishTimer()
+        {
+            if (_autoFinish == null || !_autoFinish.IsRunning)
+                return;
+            _autoFinish.Stop();
+            FinishButtonText.Text = string.IsNullOrEmpty(_finishButtonBaseText)
+                ? LocalizeManager.GetLocalizedString("Common_DoneLabel.Text")
+                : _finishButtonBaseText;
+        }
+
+        private void FinishFromAutoFinish()
+        {
+            StopAutoFinishTimer();
+            FinishButton_Click(this, null);
         }
 
         private bool SameTasks(List<ReceiveTask> tasks)
@@ -125,6 +163,7 @@ namespace UniversalSend.Views
 
         private void FinishButton_Click(object sender, RoutedEventArgs e)
         {
+            StopAutoFinishTimer();
             ReceiveTaskManager.ReceivingTasks.Clear();
             RuntimeLog.Write("Receiving finish; backstack=" +
                               string.Join(">", Frame.BackStack.Select(entry => entry.SourcePageType.Name)));

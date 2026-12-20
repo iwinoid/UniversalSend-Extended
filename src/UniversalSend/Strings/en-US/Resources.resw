@@ -240,8 +240,8 @@
   <data name="AboutControl_ProtocolImplementationLabel.Text" xml:space="preserve">
     <value>Protocol implementation</value>
   </data>
-  <data name="AboutControl_ProtocolImplementationValue.Text" xml:space="preserve">
-    <value>Local v2.2 core (no restup dependency)</value>
+  <data name="AboutControl_ProtocolImplementationLink.Content" xml:space="preserve">
+    <value>UniversalSend-Protocol (new v2.2 implementation)</value>
   </data>
   <data name="AboutControl_OfficialReferenceLabel.Text" xml:space="preserve">
     <value>Official reference</value>
@@ -761,5 +761,11 @@
   </data>
   <data name="SendPage_ShareViaLinkButton.Content" xml:space="preserve">
     <value>Share via link</value>
+  </data>
+  <data name="SettingsPage_Receive_AutoFinish_Header" xml:space="preserve">
+    <value>Auto Finish</value>
+  </data>
+  <data name="SettingsPage_Receive_VerifyChecksums_Header" xml:space="preserve">
+    <value>Verify checksums when receiving files</value>
   </data>
 </root>

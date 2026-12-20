@@ -22,6 +22,8 @@ namespace UniversalSend.Views
         private CancellationTokenSource _pageCts;
         private bool _isActive;
         private readonly List<SendTask> _boundTasks = new List<SendTask>();
+        private AutoFinishCountdown _autoFinish;
+        private string _finishButtonBaseText;
 
         public FileSendingPage()
         {
@@ -34,6 +36,8 @@ namespace UniversalSend.Views
             Device = e.Parameter as Device;
             _isActive = true;
             _pageCts = new CancellationTokenSource();
+            _finishButtonBaseText = FinishButtonText.Text;
+            _autoFinish = new AutoFinishCountdown(ShowAutoFinishCount, FinishFromAutoFinish);
             VerifyDeviceButton.Visibility = Device != null && Device.CanVerify
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -45,6 +49,7 @@ namespace UniversalSend.Views
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            StopAutoFinishTimer();
             _isActive = false;
             if (_pageCts != null)
             {
@@ -262,6 +267,39 @@ namespace UniversalSend.Views
                 else
                     ShareOperationSession.Cancel();
             }
+            UpdateAutoFinish(total, done, errors, terminal);
+        }
+
+        private void UpdateAutoFinish(int total, int done, int errors, int terminal)
+        {
+            var enabled = Settings.GetBoolSetting(Settings.Receive_AutoFinish, false);
+            if (enabled && total > 0 && terminal == total && errors == 0 && done > 0)
+                _autoFinish.Start();
+            else
+                StopAutoFinishTimer();
+        }
+
+        private void ShowAutoFinishCount(int remaining)
+        {
+            if (string.IsNullOrEmpty(_finishButtonBaseText))
+                _finishButtonBaseText = LocalizeManager.GetLocalizedString("Common_DoneLabel.Text");
+            FinishButtonText.Text = _finishButtonBaseText + " (" + remaining + ")";
+        }
+
+        private void StopAutoFinishTimer()
+        {
+            if (_autoFinish == null || !_autoFinish.IsRunning)
+                return;
+            _autoFinish.Stop();
+            FinishButtonText.Text = string.IsNullOrEmpty(_finishButtonBaseText)
+                ? LocalizeManager.GetLocalizedString("Common_DoneLabel.Text")
+                : _finishButtonBaseText;
+        }
+
+        private void FinishFromAutoFinish()
+        {
+            StopAutoFinishTimer();
+            FinishButton_Click(this, null);
         }
 
         private bool SameTasks(List<SendTask> tasks)
@@ -294,6 +332,7 @@ namespace UniversalSend.Views
 
         private void FinishButton_Click(object sender, RoutedEventArgs e)
         {
+            StopAutoFinishTimer();
             SendTaskManager.SendTasks.Clear();
             if (Frame.CanGoBack)
                 Frame.GoBack();

@@ -201,6 +201,7 @@
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="ShareOperationSession.cs" />
+    <Compile Include="Models\AutoFinishCountdown.cs" />
     <Compile Include="Models\LocalizeManager.cs" />
     <Compile Include="Models\MessageDialogManager.cs" />
     <Compile Include="Models\NavigateHelper.cs" />

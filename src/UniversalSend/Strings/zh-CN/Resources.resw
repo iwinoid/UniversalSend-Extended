@@ -240,8 +240,8 @@
   <data name="AboutControl_ProtocolImplementationLabel.Text" xml:space="preserve">
     <value>协议实现</value>
   </data>
-  <data name="AboutControl_ProtocolImplementationValue.Text" xml:space="preserve">
-    <value>本地 v2.2 核心（不依赖 restup）</value>
+  <data name="AboutControl_ProtocolImplementationLink.Content" xml:space="preserve">
+    <value>UniversalSend-Protocol（全新 v2.2 实现）</value>
   </data>
   <data name="AboutControl_OfficialReferenceLabel.Text" xml:space="preserve">
     <value>官方参考</value>
@@ -761,5 +761,11 @@
   </data>
   <data name="SendPage_ShareViaLinkButton.Content" xml:space="preserve">
     <value>通过链接分享</value>
+  </data>
+  <data name="SettingsPage_Receive_AutoFinish_Header" xml:space="preserve">
+    <value>自动完成传输任务</value>
+  </data>
+  <data name="SettingsPage_Receive_VerifyChecksums_Header" xml:space="preserve">
+    <value>接收文件时验证校验和</value>
   </data>
 </root>

@@ -182,13 +182,15 @@ namespace UniversalSend.Models
             var receivePin = Settings.GetSettingContentAsString(Settings.Receive_Pin);
             if (string.IsNullOrEmpty(receivePin))
                 receivePin = null;
-            var sessions = new ReceiveSessionManager(receivePin, verifyChecksums: true);
+            var verifyChecksums = Settings.GetBoolSetting(Settings.Receive_VerifyChecksums, true);
+            var sessions = new ReceiveSessionManager(receivePin, verifyChecksums);
             var router = new LocalSendHttpRouter(sessions, host);
             var server = new HttpWireServer(router.HandleAsync, IPAddress.Any, port,
                 tlsCertificate: encryptionEnabled ? TlsDeviceContext.ServerCertificate : null);
             server.Start();
             RuntimeLog.Write("Server listening port=" + port + " tls=" + encryptionEnabled +
-                             " pinRequired=" + (receivePin != null));
+                             " pinRequired=" + (receivePin != null) +
+                             " verifyChecksums=" + verifyChecksums);
             lock (Gate)
             {
                 _sessions = sessions;

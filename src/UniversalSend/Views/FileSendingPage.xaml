@@ -69,7 +69,7 @@
                     <Button Name="FinishButton" Visibility="Collapsed" Click="FinishButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <FontIcon  Glyph="&#xE8FB;" Margin="0,4,6,0"/>
-                            <TextBlock VerticalAlignment="Center" x:Uid="Common_DoneLabel"/>
+                            <TextBlock VerticalAlignment="Center" x:Name="FinishButtonText" x:Uid="Common_DoneLabel"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>

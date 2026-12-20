@@ -28,7 +28,7 @@
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" x:Uid="AboutControl_ProtocolLabel" />
             <HyperlinkButton Grid.Column="1" Content="localsend/protocol" NavigateUri="https://github.com/localsend/protocol"/>
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Grid.Row="1" x:Uid="AboutControl_ProtocolImplementationLabel" Margin="0,0,8,0"/>
-            <TextBlock Grid.Column="1" Grid.Row="1" VerticalAlignment="Center" x:Uid="AboutControl_ProtocolImplementationValue"/>
+            <HyperlinkButton Grid.Column="1" Grid.Row="1" VerticalAlignment="Center" x:Uid="AboutControl_ProtocolImplementationLink" NavigateUri="https://github.com/iwinoid/UniversalSend-Protocol"/>
             <TextBlock VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Grid.Row="2" x:Uid="AboutControl_OfficialReferenceLabel" Margin="0,0,8,0"/>
             <HyperlinkButton Grid.Column="1" Grid.Row="2" Content="localsend/localsend" NavigateUri="https://github.com/localsend/localsend"/>
         </Grid>

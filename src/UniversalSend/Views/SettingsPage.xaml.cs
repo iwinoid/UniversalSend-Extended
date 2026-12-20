@@ -35,6 +35,28 @@ namespace UniversalSend.Views
             ReceiveSettingsStackPanel.Children.Add(new SettingsItemControl(
                 LocalizeManager.GetLocalizedString("SettingsPage_Receive_RequirePin_Header"),
                 new PinSettingsControl()));
+            ReceiveSettingsStackPanel.Children.Add(new SettingsItemControl(
+                LocalizeManager.GetLocalizedString("SettingsPage_Receive_AutoFinish_Header"),
+                new ToggleSwitchSettingsControl(Settings.Receive_AutoFinish)));
+
+            var verifyChecksumsToggle = new ToggleSwitchSettingsControl(Settings.Receive_VerifyChecksums);
+            verifyChecksumsToggle.Toggled += async (sender, enabled) =>
+            {
+                if (!LocalSendRuntime.IsRunning)
+                    return;
+                try
+                {
+                    await LocalSendRuntime.RestartAsync();
+                }
+                catch (Exception ex)
+                {
+                    RuntimeLog.Write("Restart after checksum setting change failed: " +
+                                     ex.GetType().Name + ": " + ex.Message);
+                }
+            };
+            ReceiveSettingsStackPanel.Children.Add(new SettingsItemControl(
+                LocalizeManager.GetLocalizedString("SettingsPage_Receive_VerifyChecksums_Header"),
+                verifyChecksumsToggle));
         }
 
         private void InitNetworkControls()

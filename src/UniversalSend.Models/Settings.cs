@@ -30,6 +30,10 @@ namespace UniversalSend.Models
 
         public const string Receive_QuickSave = "Receive_QuickSave";
 
+        public const string Receive_AutoFinish = "Receive_AutoFinish";
+
+        public const string Receive_VerifyChecksums = "Receive_VerifyChecksums";
+
         public const string Device_DefaultsVersion = "Device_DefaultsVersion";
 
         public const string Favorite_Favorites = "Favorite_Favorites";
@@ -100,6 +104,8 @@ namespace UniversalSend.Models
             SetInitSetting(Network_Port, ProtocolConstants.DefaultPort);
             SetInitSetting(Network_Encryption, true);
             SetInitSetting(Receive_QuickSave, (int)ReceiveManager.QuickSaveMode.Off);
+            SetInitSetting(Receive_AutoFinish, false);
+            SetInitSetting(Receive_VerifyChecksums, true);
             SetInitSetting(Lab_UseInternalExplorer, "False");
 
             int defaultsVersion;
@@ -147,6 +153,15 @@ namespace UniversalSend.Models
         {
             var value = GetSettingContent(key);
             return value == null ? null : value.ToString();
+        }
+
+        public static bool GetBoolSetting(string key, bool defaultValue)
+        {
+            var raw = GetSettingContent(key);
+            if (raw is bool)
+                return (bool)raw;
+            bool parsed;
+            return raw != null && bool.TryParse(raw.ToString(), out parsed) ? parsed : defaultValue;
         }
 
         private static void EnsureInitialized()
