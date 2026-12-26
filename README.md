@@ -11,8 +11,8 @@ The protocol core lives in a separate repository, [UniversalSend-Protocol](https
 ## Features
 
 - **Local discovery**: find LocalSend peers on the same local network.
-- **Send**: send files, folders, and text to another device.
-- **Receive**: accept or decline incoming requests. Select the folder for saved files.
+- **Send**: send files, folders, and text to another device. Single text messages use the LocalSend inline message format.
+- **Receive**: accept or decline incoming requests. Messages appear as text in the request and in history. Select the folder for saved files.
 - **Quick Save and Favorites**: save files from all devices, favorites only, or no device. Pin the TLS fingerprints of favorite devices.
 - **Transfer progress**: see per-file progress. Cancel a transfer or retry a failed file.
 - **PIN protection**: require a PIN for incoming transfers. Senders must enter the PIN.
@@ -29,10 +29,10 @@ The project is in development. [Status](#status) lists open work and behavior th
 
 Download the ARM package, certificate, and dependency package from [GitHub Releases](https://github.com/iwinoid/UniversalSend-Extended/releases).
 
-1. Download `UniversalSend_1.0.3.0_ARM-signed.appx`, `UniversalSend-release.cer`, and `UniversalSend_1.0.3.0_ARM-dependencies.zip`.
+1. Download `UniversalSend_1.0.4.0_ARM-signed.appx`, `UniversalSend-release.cer`, and `UniversalSend_1.0.4.0_ARM-dependencies.zip`.
 2. Import `UniversalSend-release.cer` into the device's Trusted People certificate store. On the device, open the file and select Trusted People.
 3. Install `Microsoft.NET.Native.Framework.1.7.appx` and `Microsoft.NET.Native.Runtime.1.7.appx` from the dependency package.
-4. Install `UniversalSend_1.0.3.0_ARM-signed.appx`.
+4. Install `UniversalSend_1.0.4.0_ARM-signed.appx`.
 5. Start the app. On the Receive page, select a folder for saved files.
 
 The release package uses a self-signed code-signing certificate for `CN=UniversalSend Extended`. It is not issued by a public certificate authority. Trust the bundled certificate before installation.
@@ -87,7 +87,7 @@ The project is in development. These items are incomplete or not verified:
 - The WinRT certificate-store and HTTP transport path still needs device testing. Host tests cover its certificate acceptance policy.
 - A background receiver is not available. The server stops when Windows suspends the app.
 
-Version 1.0.3 ARM package is built and signed with the self-signed release certificate. On a Lumia 950 XL (Windows 10 Mobile 15254.603), version 1.0.3 was deployed and started. The check covered startup, TLS, discovery, and the default checksum setting. Earlier version 1.0.2.11 checks covered `/v2/info` and Share via link. The page loaded, the QR code scanned correctly, and a 437,803-byte PNG downloaded at the declared size. Device checks also confirmed the Share Target for files and text, favorite fingerprint pinning, quick save, cancel, retry, the PIN challenge, and the Verify page. The last full LocalSend-to-LocalSend file transfer test used version 1.0.2.7.
+Version 1.0.4 ARM package is built and signed with the self-signed release certificate. Version 1.0.3 was deployed and started on a Lumia 950 XL (Windows 10 Mobile 15254.603). The check covered startup, TLS, discovery, and the default checksum setting. Earlier version 1.0.2.11 checks covered `/v2/info` and Share via link. The page loaded, the QR code scanned correctly, and a 437,803-byte PNG downloaded at the declared size. Device checks also confirmed the Share Target for files and text, favorite fingerprint pinning, quick save, cancel, retry, the PIN challenge, and the Verify page. Version 1.0.4 has not yet been tested on a device. The last full LocalSend-to-LocalSend file transfer test used version 1.0.2.7.
 
 HTTPS uses self-signed certificates and certificate pinning. Discovery can contact an unknown peer without a pinned fingerprint. File and session requests require a pinned fingerprint.
 

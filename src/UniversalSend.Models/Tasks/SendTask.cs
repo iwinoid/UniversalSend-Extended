@@ -160,6 +160,9 @@ namespace UniversalSend.Models.Tasks
             CurrentPeer = peer;
             CurrentSessionId = null;
             var request = new PrepareUploadRequestDto { Info = LocalSendRuntime.GetRegisterRequest() };
+            var messagePreview = SendTasks.Count == 1 && SendTasks[0].File.Text != null
+                ? LocalSendMessages.CreateMessagePreview(SendTasks[0].File.Text)
+                : null;
             foreach (var task in SendTasks)
             {
                 task.File.TransferToken = null;
@@ -172,6 +175,7 @@ namespace UniversalSend.Models.Tasks
                     FileName = task.File.FileName,
                     Size = task.File.Size,
                     FileType = ProtocolHelpers.GetMimeType(task.File.FileName),
+                    Preview = messagePreview,
                 };
             }
 
@@ -196,6 +200,20 @@ namespace UniversalSend.Models.Tasks
             }
             if (response == null || response.Files == null || response.Files.Count == 0)
             {
+                if (messagePreview != null)
+                {
+                    foreach (var task in SendTasks)
+                    {
+                        if (task.TaskState == SendTask.SendTaskStates.Waiting)
+                        {
+                            task.TaskState = SendTask.SendTaskStates.Done;
+                            task.TransferProgress = 100;
+                        }
+                    }
+                    CurrentSessionId = null;
+                    SendManager.SendStateChangedEvent();
+                    return true;
+                }
                 foreach (var task in SendTasks)
                     task.TaskState = SendTask.SendTaskStates.Canceled;
                 SendManager.SendStateChangedEvent();

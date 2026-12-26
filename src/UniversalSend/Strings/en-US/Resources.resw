@@ -768,4 +768,13 @@
   <data name="SettingsPage_Receive_VerifyChecksums_Header" xml:space="preserve">
     <value>Verify checksums when receiving files</value>
   </data>
+  <data name="ConfirmReceiptPage_WantsToSendMessage" xml:space="preserve">
+    <value>Wants to send a message</value>
+  </data>
+  <data name="ConfirmReceiptPage_SenderWantsToSendMessage" xml:space="preserve">
+    <value>{0} · Wants to send a message</value>
+  </data>
+  <data name="ConfirmReceiptPage_AcceptMessageButton" xml:space="preserve">
+    <value>Accept</value>
+  </data>
 </root>

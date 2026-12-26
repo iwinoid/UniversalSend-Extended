@@ -40,9 +40,23 @@ namespace UniversalSend.Views
                 ? LocalizeManager.GetLocalizedString("Common_UnknownDevice")
                 : Pending.Sender.Alias;
             var model = Pending.Sender == null ? "" : Pending.Sender.DeviceModel;
-            SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
-                ? string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_WantsToSendFiles"), Pending.Files.Count)
-                : string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SenderWantsToSendFiles"), model, Pending.Files.Count);
+            string message;
+            if (LocalSendMessages.TryGetMessagePreview(Pending.Files, out message))
+            {
+                MessageTextBlock.Text = message;
+                MessagePanel.Visibility = Visibility.Visible;
+                FilesListView.Visibility = Visibility.Collapsed;
+                AcceptButtonText.Text = LocalizeManager.GetLocalizedString("ConfirmReceiptPage_AcceptMessageButton");
+                SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
+                    ? LocalizeManager.GetLocalizedString("ConfirmReceiptPage_WantsToSendMessage")
+                    : string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SenderWantsToSendMessage"), model);
+            }
+            else
+            {
+                SenderDetailTextBlock.Text = string.IsNullOrEmpty(model)
+                    ? string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_WantsToSendFiles"), Pending.Files.Count)
+                    : string.Format(LocalizeManager.GetLocalizedString("ConfirmReceiptPage_SenderWantsToSendFiles"), model, Pending.Files.Count);
+            }
             VerifySenderButton.Visibility = Pending.Sender != null &&
                                              string.Equals(Pending.Sender.Protocol, "https", StringComparison.OrdinalIgnoreCase) &&
                                              !string.IsNullOrWhiteSpace(Pending.Sender.Fingerprint)
@@ -86,6 +100,23 @@ namespace UniversalSend.Views
             if (Pending == null)
             {
                 if (Frame.CanGoBack) Frame.GoBack();
+                return;
+            }
+            string message;
+            if (LocalSendMessages.TryGetMessagePreview(Pending.Files, out message))
+            {
+                var history = LocalSendRuntime.AcceptIncomingMessage(Pending);
+                if (history == null)
+                {
+                    if (Frame.CanGoBack) Frame.GoBack();
+                    return;
+                }
+                RuntimeLog.Write("Confirm accept message; backstack-before=" + FormatBackStack());
+                Frame.Navigate(typeof(ReceivedTextPage), history);
+                var messageBackStack = Frame.BackStack;
+                if (messageBackStack.Count > 0 &&
+                    messageBackStack[messageBackStack.Count - 1].SourcePageType == typeof(ConfirmReceiptPage))
+                    messageBackStack.RemoveAt(messageBackStack.Count - 1);
                 return;
             }
             var accepted = Files.Where(file => file.IsSelected).Select(file => file.FileId).ToList();

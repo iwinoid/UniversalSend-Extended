@@ -534,6 +534,62 @@ namespace UniversalSend.Models
             return true;
         }
 
+        public static History AcceptIncomingMessage(PendingUploadPreparation pending)
+        {
+            string message;
+            if (pending == null || !LocalSendMessages.TryGetMessagePreview(pending.Files, out message))
+                return null;
+            FileDto file = null;
+            foreach (var value in pending.Files.Values)
+            {
+                file = value;
+                break;
+            }
+            if (file == null)
+                return null;
+            Device fallbackSender;
+            lock (PendingGate)
+            {
+                fallbackSender = _currentSender;
+            }
+            if (!AcceptIncomingUpload(pending.SessionId, new string[0]))
+                return null;
+            var historyFile = new UniversalSendFile
+            {
+                Id = file.Id,
+                FileName = LocalSendMessages.CreateMessageLabel(message),
+                Size = file.Size,
+                FileType = file.FileType,
+                Text = message,
+            };
+            var history = new History(historyFile, null,
+                BuildSenderDevice(pending.Sender, fallbackSender, pending.PeerIp));
+            HistoryManager.AddHistoriesList(history);
+            RuntimeLog.Write("Accepted incoming message from " + pending.PeerIp + " size=" + file.Size);
+            return history;
+        }
+
+        private static Device BuildSenderDevice(RegisterRequestDto sender, Device fallbackSender, string peerIp)
+        {
+            return new Device
+            {
+                Alias = sender != null ? sender.Alias ?? "" : fallbackSender == null ? "" : fallbackSender.Alias,
+                DeviceModel = sender != null ? sender.DeviceModel ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceModel,
+                DeviceType = sender != null ? sender.DeviceType ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceType,
+                Fingerprint = sender != null ? sender.Fingerprint ?? "" : fallbackSender == null ? "" : fallbackSender.Fingerprint,
+                HttpProtocol = sender != null
+                    ? (sender.Protocol ?? "http")
+                    : fallbackSender == null ? "http" : fallbackSender.HttpProtocol,
+                ProtocolVersion = sender != null
+                    ? (sender.Version ?? ProtocolConstants.Version)
+                    : fallbackSender == null ? ProtocolConstants.Version : fallbackSender.ProtocolVersion,
+                IP = peerIp,
+                Port = sender != null
+                    ? sender.Port
+                    : fallbackSender == null ? ProtocolConstants.DefaultPort : fallbackSender.Port,
+            };
+        }
+
         public static bool RejectIncomingUpload(string sessionId)
         {
             PendingUploadPreparation pending;
@@ -778,6 +834,9 @@ namespace UniversalSend.Models
                                   (pending.Sender == null ? "" : pending.Sender.Alias) +
                                   " files=" + pending.Files.Count);
                 var autoAccept = ShouldAutoAccept(pending);
+                string pendingMessage;
+                if (LocalSendMessages.TryGetMessagePreview(pending.Files, out pendingMessage))
+                    autoAccept = false;
                 var decision = new TaskCompletionSource<IncomingUploadDecision>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
                 lock (PendingGate)
@@ -950,23 +1009,7 @@ namespace UniversalSend.Models
                 var file = await folder.GetFileAsync(savedFileName);
                 var token = StorageApplicationPermissions.FutureAccessList.Add(file);
                 var sender = reservation.Sender;
-                var senderDevice = new Device
-                {
-                    Alias = sender != null ? sender.Alias ?? "" : fallbackSender == null ? "" : fallbackSender.Alias,
-                    DeviceModel = sender != null ? sender.DeviceModel ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceModel,
-                    DeviceType = sender != null ? sender.DeviceType ?? "" : fallbackSender == null ? "" : fallbackSender.DeviceType,
-                    Fingerprint = sender != null ? sender.Fingerprint ?? "" : fallbackSender == null ? "" : fallbackSender.Fingerprint,
-                    HttpProtocol = sender != null
-                        ? (sender.Protocol ?? "http")
-                        : fallbackSender == null ? "http" : fallbackSender.HttpProtocol,
-                    ProtocolVersion = sender != null
-                        ? (sender.Version ?? ProtocolConstants.Version)
-                        : fallbackSender == null ? ProtocolConstants.Version : fallbackSender.ProtocolVersion,
-                    IP = reservation.PeerIp,
-                    Port = sender != null
-                        ? sender.Port
-                        : fallbackSender == null ? ProtocolConstants.DefaultPort : fallbackSender.Port,
-                };
+                var senderDevice = BuildSenderDevice(sender, fallbackSender, reservation.PeerIp);
                 var historyFile = new UniversalSendFile
                 {
                     Id = reservation.FileId,

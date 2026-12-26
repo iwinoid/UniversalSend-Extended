@@ -768,4 +768,13 @@
   <data name="SettingsPage_Receive_VerifyChecksums_Header" xml:space="preserve">
     <value>接收文件时验证校验和</value>
   </data>
+  <data name="ConfirmReceiptPage_WantsToSendMessage" xml:space="preserve">
+    <value>想要发送一条消息</value>
+  </data>
+  <data name="ConfirmReceiptPage_SenderWantsToSendMessage" xml:space="preserve">
+    <value>{0} · 想要发送一条消息</value>
+  </data>
+  <data name="ConfirmReceiptPage_AcceptMessageButton" xml:space="preserve">
+    <value>接受</value>
+  </data>
 </root>

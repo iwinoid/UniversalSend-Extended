@@ -9,7 +9,7 @@
   <Identity
     Name="io.github.iwinoid.UniversalSend"
     Publisher="CN=UniversalSend Extended"
-    Version="1.0.3.0" />
+    Version="1.0.4.0" />
 
   <mp:PhoneIdentity PhoneProductId="1f271639-57da-4d20-90bd-85d05bd921fd" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
